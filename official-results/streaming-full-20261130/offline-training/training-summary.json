@@ -1,0 +1,57 @@
+{
+  "label_kind": "cpu_counterfactual_gain",
+  "real_board_gain_labels": 0,
+  "epochs": 200,
+  "optimizer": "Adam lr .01, one run, no search",
+  "models": {
+    "D": {
+      "n": 2240,
+      "mae_us": 2.7759284848862276,
+      "action_loss_mean_us": 1.4287367076762294,
+      "action_loss_p95_us": 7.861500000000004,
+      "overrides": 192,
+      "optimism_us": 4.973511421098081,
+      "validation_runs": 100
+    },
+    "E_linear": {
+      "n": 2240,
+      "mae_us": 3.9622460481679616,
+      "action_loss_mean_us": 2.000916222496434,
+      "action_loss_p95_us": 9.239999999999995,
+      "overrides": 34,
+      "optimism_us": 4.907648355377726,
+      "validation_runs": 100
+    },
+    "F_qkv": {
+      "n": 2240,
+      "mae_us": 31.505412026772373,
+      "action_loss_mean_us": 2.0315506006353554,
+      "action_loss_p95_us": 9.239999999999995,
+      "overrides": 20,
+      "optimism_us": 4.9127553351012265,
+      "validation_runs": 100
+    }
+  },
+  "qkv_quality_pass_on_cpu": false,
+  "linear_quality_pass_on_cpu": false,
+  "native_equivalence_max_abs_us": {
+    "linear": 2.8564211819737118e-06,
+    "qkv": 0.0002292674034833908
+  },
+  "shadow": {
+    "platform": "host CPU aarch64",
+    "n": 6720,
+    "p95_us": {
+      "feature_copy": 0.17,
+      "linear": 0.34,
+      "qkv": 2.21
+    },
+    "aicpu_budget_pass": false,
+    "reason": "host timings are not AICPU timings; bootstrap prevents required board shadow measurement"
+  },
+  "dispatch_admitted": {
+    "E_linear": false,
+    "F_qkv": false
+  },
+  "board_blocker": "Shared bootstrap fails 507018 before task execution: DynTileFwkKernelServerInit missing"
+}

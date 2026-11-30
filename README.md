@@ -1,23 +1,35 @@
 # PyPTO TMR: AICPU cluster placement study
 
-## Latest measurements: streaming TMR infrastructure and visibility
+## Latest: streaming action implementation and CPU validation
+
+C/D now evaluate published queue heads at a real idle slot. **60 native C++ and 42 Python checks pass**; complete Qwen-prefix CPU replay finishes **11,166 tasks / 17,850 blocks** per policy. D uses 1,441 visible joins in 2,995 comparisons, with zero action changes in this replay.
+
+Both residual models were trained on 9,600 explicit CPU counterfactuals and reproduced bit-for-bit. Held-out action loss: D **1.429 µs**, linear **2.001 µs**, QKV **2.032 µs**. Learned dispatch remains disabled. **New board golden/device_wall/AICPU shadow are unavailable: Shared initialization fails with 507018 and missing DynTileFwkKernelServerInit before user tasks.**
+
+- [Results and implemented mechanism](docs/en/experiments/tmr-cluster/streaming-full-results.md)
+- [Commands and remaining board measurements](docs/en/experiments/tmr-cluster/streaming-full-reproduce.md)
+- [Raw evidence, weights and hashes](official-results/streaming-full-20261130/)
+
+The runtime submodule pins `f4f747a9b` on `runtime-streaming-full-20261130`. Historical board measurements below do not validate this new source revision.
+
+## Previous board measurements: November 27 infrastructure and visibility
 
 Shared median/p95 **36.650/36.731 ms**; B infrastructure **38.207/38.350 ms (+4.25% median)**.
 All 720 ordinary samples and 144 warm-ups across three sequence lengths are retained; 12 complete output/40-layer KV golden checks pass.
 **Active C/D dispatch is not implemented, overrides are zero, and new gain models are not trained. This is not a completed active A–D comparison.**
 
-- [English results](docs/en/experiments/tmr-cluster/streaming-action-results.md) · [中文报告](docs/zh/experiments/tmr-cluster/streaming-action-results.md)
+- [English results](docs/en/experiments/tmr-cluster/streaming-action-results.md) · [Chinese report](docs/zh/experiments/tmr-cluster/streaming-action-results.md)
 - [Actual mechanism and limits](docs/en/experiments/tmr-cluster/streaming-action-mechanism.md) · [Reproduce](docs/en/experiments/tmr-cluster/streaming-action-reproduce.md)
 - [Samples and complete raw archive](official-results/streaming-action-20261127/)
 
-The `runtime` submodule pins source snapshot `153ba8ae4` on `runtime-streaming-action-20261127`; measured base is `8ebbff773` plus the retained patch.
+The November 27 source snapshot was `153ba8ae4` on `runtime-streaming-action-20261127`; measured base is `8ebbff773` plus the retained patch.
 
-## Next experiment plan: streaming TMR action scheduling
+## Experiment specification: streaming TMR action scheduling
 
 **Target specification; partially measured, not fully implemented.** Compare default and alternative claims at a real idle slot using only the visible event prefix. Validate A–D and diamond submission timing before residual training.
 
 - [English plan](docs/en/experiments/tmr-cluster/streaming-action-plan.md)
-- [中文方案](docs/zh/experiments/tmr-cluster/streaming-action-plan.md)
+- [Chinese plan](docs/zh/experiments/tmr-cluster/streaming-action-plan.md)
 
 ## Latest completed experiment: QKV round two — MIX, feedback and offline training
 

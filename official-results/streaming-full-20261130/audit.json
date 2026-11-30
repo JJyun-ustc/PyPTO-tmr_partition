@@ -1,0 +1,223 @@
+{
+  "base_commit": "153ba8ae4c35e7748f5671ccbaacd16ad08cb0cf",
+  "cpp_passed": 60,
+  "python_passed": 42,
+  "cpu_fixture_formal_evaluations": 720,
+  "cpu_fixture_retained_warmups": 36,
+  "CPU_replay": {
+    "edges": 23605,
+    "physical_group_to_side": {
+      "18": 1,
+      "23": 1,
+      "19": 1,
+      "16": 0,
+      "7": 1,
+      "2": 1,
+      "22": 1,
+      "24": 1,
+      "12": 0,
+      "10": 1,
+      "4": 1,
+      "6": 0,
+      "1": 0,
+      "21": 0,
+      "14": 1,
+      "9": 1,
+      "13": 1,
+      "11": 0,
+      "5": 0,
+      "0": 0,
+      "20": 0,
+      "3": 1,
+      "17": 1,
+      "15": 0
+    },
+    "source_kind": "CPU replay with factual old-board spans; all gains counterfactual",
+    "results": [
+      {
+        "policy": "A",
+        "simulated_completion_us": 33025.24999999991,
+        "host_compute_seconds": 0.8616208999992523,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 0,
+        "overrides": 0,
+        "joins_used": 0,
+        "expired_default": 0,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      },
+      {
+        "policy": "B",
+        "simulated_completion_us": 32575.44999999988,
+        "host_compute_seconds": 0.9184818200010341,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 0,
+        "overrides": 0,
+        "joins_used": 0,
+        "expired_default": 0,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      },
+      {
+        "policy": "C",
+        "simulated_completion_us": 32575.44999999988,
+        "host_compute_seconds": 1.5694736400000693,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 2995,
+        "overrides": 0,
+        "joins_used": 0,
+        "expired_default": 2971,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      },
+      {
+        "policy": "D",
+        "simulated_completion_us": 32575.44999999988,
+        "host_compute_seconds": 1.9494759999979578,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 2995,
+        "overrides": 0,
+        "joins_used": 1441,
+        "expired_default": 2971,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      },
+      {
+        "policy": "E_shadow",
+        "simulated_completion_us": 32575.44999999988,
+        "host_compute_seconds": 1.946691400000418,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 2995,
+        "overrides": 0,
+        "joins_used": 1441,
+        "expired_default": 2971,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      },
+      {
+        "policy": "F_shadow",
+        "simulated_completion_us": 32575.44999999988,
+        "host_compute_seconds": 1.9422385100006068,
+        "submitted": 11166,
+        "completed": 11166,
+        "blocks": 17850,
+        "comparisons": 2995,
+        "overrides": 0,
+        "joins_used": 1441,
+        "expired_default": 2971,
+        "fallbacks": {},
+        "scope": "CPU fixed original submission trajectory; no pending/MMIO service model; not device_wall or a net NPU benefit estimate"
+      }
+    ]
+  },
+  "learning": {
+    "label_kind": "cpu_counterfactual_gain",
+    "real_board_gain_labels": 0,
+    "epochs": 200,
+    "optimizer": "Adam lr .01, one run, no search",
+    "models": {
+      "D": {
+        "n": 2240,
+        "mae_us": 2.7759284848862276,
+        "action_loss_mean_us": 1.4287367076762294,
+        "action_loss_p95_us": 7.861500000000004,
+        "overrides": 192,
+        "optimism_us": 4.973511421098081,
+        "validation_runs": 100
+      },
+      "E_linear": {
+        "n": 2240,
+        "mae_us": 3.9622460481679616,
+        "action_loss_mean_us": 2.000916222496434,
+        "action_loss_p95_us": 9.239999999999995,
+        "overrides": 34,
+        "optimism_us": 4.907648355377726,
+        "validation_runs": 100
+      },
+      "F_qkv": {
+        "n": 2240,
+        "mae_us": 31.505412026772373,
+        "action_loss_mean_us": 2.0315506006353554,
+        "action_loss_p95_us": 9.239999999999995,
+        "overrides": 20,
+        "optimism_us": 4.9127553351012265,
+        "validation_runs": 100
+      }
+    },
+    "qkv_quality_pass_on_cpu": false,
+    "linear_quality_pass_on_cpu": false,
+    "native_equivalence_max_abs_us": {
+      "linear": 2.8564211819737118e-06,
+      "qkv": 0.0002292674034833908
+    },
+    "shadow": {
+      "platform": "host CPU aarch64",
+      "n": 6720,
+      "p95_us": {
+        "feature_copy": 0.17,
+        "linear": 0.34,
+        "qkv": 2.21
+      },
+      "aicpu_budget_pass": false,
+      "reason": "host timings are not AICPU timings; bootstrap prevents required board shadow measurement"
+    },
+    "dispatch_admitted": {
+      "E_linear": false,
+      "F_qkv": false
+    },
+    "board_blocker": "Shared bootstrap fails 507018 before task execution: DynTileFwkKernelServerInit missing"
+  },
+  "data_split_rows": {
+    "train": 5760,
+    "test": 2240,
+    "validation": 1600
+  },
+  "data_split_runs": {
+    "train": 360,
+    "validation": 100,
+    "test": 140
+  },
+  "factual_span_rows": 19200,
+  "new_board": {
+    "device_wall_n": 0,
+    "golden_passed": false,
+    "golden_status": "not run: Shared bootstrap 507018 before user code",
+    "AICPU_shadow_n": 0,
+    "board_action_pairs": 0
+  },
+  "board_probe_dirs": [
+    "initial-calibration",
+    "initial-calibration-env-retry",
+    "final-board-probe"
+  ],
+  "exclusions": {
+    "full-prefix-replay-pre-expiry-fix": "old bug: hint expiry disabled all decisions",
+    "full-prefix-replay-pre-queued-join": "queued external join work omitted",
+    "full-prefix-replay-before-topology-audit": "used an assumed group-to-side pattern; superseded by recorded physical mapping",
+    "offline-training-incomplete": "terminated oversubscribed OpenBLAS run before training completed",
+    "offline-training-schema-v1": "producer event distribution did not cover the intended feature schema; preserved but excluded"
+  },
+  "parameter_freeze": {
+    "weights_sha256": "9de023e534993bf0923e00421db3897f2912b4b4b195342da64e11ad235320ab",
+    "threshold_us": 0.5,
+    "summary_max_age_us": 5,
+    "hint_expiry_us": 10,
+    "max_heads": 3,
+    "max_events": 8,
+    "projection_dim": 8,
+    "decision_budget_us": 5,
+    "AICPU_incremental_p95_budget_us": 1,
+    "training_seed": 20261130,
+    "calibration_admitted": false
+  }
+}

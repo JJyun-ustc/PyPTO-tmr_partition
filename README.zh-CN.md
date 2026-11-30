@@ -1,6 +1,18 @@
 # PyPTO TMR：AICPU cluster 放置研究
 
-## 最新实测：流式 TMR 基础设施与可见性
+## 最新：流式动作调度实现与 CPU 验证
+
+C/D 已接入真实空槽上的队头比较。**60 项 C++、42 项 Python 检查通过**；每策略完整 Qwen 前缀 CPU 回放完成 **11,166 个任务、17,850 个 block**。D 在 2,995 次比较中使用 1,441 次可见汇合，当前回放没有改选收益。
+
+两种残差模型已用 9,600 条明确标注的 CPU 反事实样本训练，数据与权重逐位复现。留出动作损失均值：D **1.429 µs**、线性 **2.001 µs**、QKV **2.032 µs**；训练派发关闭。**新板 golden/device_wall/AICPU 影子数据尚无：Shared 在任务执行前因缺少 DynTileFwkKernelServerInit 初始化失败（507018）。**
+
+- [结果与已实现机制](docs/zh/experiments/tmr-cluster/streaming-full-results.md)
+- [复现命令与板上缺口](docs/zh/experiments/tmr-cluster/streaming-full-reproduce.md)
+- [全部原始证据、权重与哈希](official-results/streaming-full-20261130/)
+
+`runtime` 子模块固定到 `runtime-streaming-full-20261130` 的 `f4f747a9b`。下面的历史板上结果不构成本次新源码的验证。
+
+## 历史板上实测：11 月 27 日基础设施与可见性
 
 Shared 中位数/p95 **36.650/36.731 ms**；B 基础设施组 **38.207/38.350 ms（中位数慢 4.25%）**。
 三种序列长度的 720 个正式样本、144 个预热全部保留，12 次输出与全部 40 层 KV golden 通过。
@@ -10,9 +22,9 @@ Shared 中位数/p95 **36.650/36.731 ms**；B 基础设施组 **38.207/38.350 ms
 - [实际机制与限制](docs/zh/experiments/tmr-cluster/streaming-action-mechanism.md) · [复现命令](docs/zh/experiments/tmr-cluster/streaming-action-reproduce.md)
 - [全部样本和完整原始归档](official-results/streaming-action-20261127/)
 
-`runtime` 子模块固定到 `runtime-streaming-action-20261127` 的源码快照 `153ba8ae4`；测量起点是 `8ebbff773` 加已保留补丁。
+11 月 27 日源码快照为 `runtime-streaming-action-20261127` 的 `153ba8ae4`；测量起点是 `8ebbff773` 加已保留补丁。
 
-## 下一轮方案：流式 TMR 动作调度
+## 实验规格：流式 TMR 动作调度
 
 **目标规格；已有部分实测，尚未全部实现。** S 有真实空槽时，仅用可见事件前缀比较默认领取与替代领取；先完成 A–D 和菱形提交时序验证，再决定是否训练残差模型。
 
