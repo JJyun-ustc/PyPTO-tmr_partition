@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include "qkv_trace.h"
+#include "stream_policy.h"
 
 namespace simpler::tmr {
 constexpr int QKV_BATCH = 8;
@@ -157,6 +158,7 @@ struct QkvState {
     bool enabled{false};
     int mode{0};
     QkvTrace trace;
+    StreamPolicyState stream;
     std::atomic<uint32_t> active_channels{3};
     // One atomic word binds a hint to its timestamp (ticks in high bits).
     std::atomic<uint64_t> idle_hint[2][QKV_CHANNELS]{};
@@ -177,6 +179,7 @@ struct QkvState {
         enabled = false;
         mode = 0;
         trace.reset();
+        stream.reset();
         schedulers = 0;
         eligible.store(0, std::memory_order_relaxed);
         active_channels.store(3);

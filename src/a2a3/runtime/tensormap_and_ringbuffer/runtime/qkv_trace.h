@@ -20,7 +20,11 @@ constexpr uint32_t QKV_TRACE_EDGES = 131072;
 struct QkvTaskTrace {
     uint64_t task{0}, created{0}, pop{0}, publish{0}, completed{0};
     std::atomic<uint64_t> ready{0}, registered_at{0}, claim{0};
-    uint32_t predecessors[4]{};
+    uint32_t predecessors[128];
+    uint64_t launch_key{0}, input_units{0}, region_hash{0};
+    uint32_t edge_base{0}, edge_count{0};
+    int predecessor_side{-1}, lane{0};
+    bool stream_eligible{false}, stream_override{false};
     uint32_t predecessor_count{0};
     std::atomic<uint32_t> successors[2]{};
     std::atomic<uint64_t> successor_overflow{0};
@@ -47,8 +51,11 @@ struct QkvTaskTrace {
             x = 0;
         claim.store(0);
         predecessor_count = 0;
-        for (auto &p : predecessors)
-            p = 0;
+        launch_key = input_units = region_hash = 0;
+        edge_base = edge_count = 0;
+        predecessor_side = -1;
+        lane = 0;
+        stream_eligible = stream_override = false;
         for (auto &p : successors)
             p.store(0);
         successor_overflow.store(0);
@@ -76,7 +83,8 @@ struct QkvTaskTrace {
     }
 };
 struct QkvTraceEdge {
-    uint64_t producer{0}, consumer{0};
+    uint64_t producer{0}, consumer{0}, registered{0};
+    uint32_t flags{0};
 };
 struct alignas(64) StreamCounters {
     uint64_t pops{0}, heads{0}, single{0}, multiple{0}, race{0}, empty{0}, claimed{0}, eligible_claimed{0};

@@ -9,6 +9,7 @@
  * -----------------------------------------------------------------------------------------------------------
  */
 #include "scheduler_context.h"
+#include "stream_calibration.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -93,9 +94,10 @@ bool SchedulerContext::has_idle_in_other_threads(int32_t self_thread_idx, Resour
 }
 
 int SchedulerContext::pop_ready_tasks_batch(
-    ChipReadyQueue *queues, ResourceShape shape, int32_t thread_idx, ChipTaskSlotState **out, int max_count
+    ChipReadyQueue *queues, ResourceShape shape, int32_t thread_idx, ChipTaskSlotState **out, int max_count,
+    bool immediate
 ) {
-    if (sched_->qkv.mode >= 7 && sched_->qkv.mode <= 9 && queues == sched_->ready_queues &&
+    if (sched_->qkv.mode >= 7 && sched_->qkv.mode <= 15 && queues == sched_->ready_queues &&
         static_cast<int>(shape) < 2) {
         auto &stats = sched_->qkv.trace.streaming[thread_idx];
         int count = 0;
@@ -108,16 +110,20 @@ int SchedulerContext::pop_ready_tasks_batch(
         for (int bi = 0; bi < max_count; ++bi) {
             ChipReadyQueue::HeadToken heads[3];
             int best = -1, visible = 0;
-            uint64_t oldest = UINT64_MAX;
+            uint64_t oldest = UINT64_MAX, oldest_id = UINT64_MAX;
             for (int q = 0; q < 3; ++q) {
                 if (!lanes[q]->observe_head(heads[q])) continue;
                 ++visible;
                 uint64_t ready = 0;
                 if (heads[q].record && heads[q].record <= simpler::tmr::QKV_TRACE_TASKS)
                     ready = sched_->qkv.trace.tasks[heads[q].record - 1].ready.load(std::memory_order_acquire);
-                if (best < 0 || ready < oldest) {
+                uint64_t id = heads[q].record && heads[q].record <= simpler::tmr::QKV_TRACE_TASKS ?
+                                  sched_->qkv.trace.tasks[heads[q].record - 1].task :
+                                  0;
+                if (best < 0 || ready < oldest || (ready == oldest && id < oldest_id)) {
                     best = q;
                     oldest = ready;
+                    oldest_id = id;
                 }
             }
             stats.heads += visible;
@@ -128,10 +134,21 @@ int SchedulerContext::pop_ready_tasks_batch(
             if (visible == 1) ++stats.single;
             else {
                 ++stats.multiple;
-                if (sched_->qkv.mode != 7) ++stats.no_calibration;
+                if (sched_->qkv.mode != 7 && !simpler::tmr::STREAM_BOARD_CALIBRATED) ++stats.no_calibration;
             }
-            // No class passed locality admission. C/D retain the common B
-            // default; an uncalibrated action difference cannot grant an override.
+            int default_lane = best;
+            if (visible > 1 && sched_->qkv.mode != 7) {
+                uint64_t indices[3]{};
+                int map[3]{}, n = 0;
+                map[n] = best;
+                indices[n++] = heads[best].record;
+                for (int q = 0; q < 3; ++q)
+                    if (q != best && heads[q].record) {
+                        map[n] = q;
+                        indices[n++] = heads[q].record;
+                    }
+                if (n > 1) best = map[choose_stream_head(thread_idx, shape, indices, n, immediate)];
+            }
             auto *owned = lanes[best]->consume_exact(heads[best]);
             if (!owned) {
                 ++stats.race;
@@ -142,6 +159,7 @@ int SchedulerContext::pop_ready_tasks_batch(
                 always_assert(record.task == TaskId::to_uint64(owned->task->task_id));
                 always_assert(owned->payload->placement.group == heads[best].record);
             }
+            if (auto *record = sched_->qkv_record(*owned)) record->stream_override = best != default_lane;
             out[count++] = owned;
             ++stats.claimed;
         }
@@ -199,7 +217,7 @@ int SchedulerContext::pop_ready_tasks_batch(
                     }
                     record->observed_successor[k] = index;
                     record->observed_registration[k] = registered;
-                    if (join.predecessor_count <= 4) {
+                    if (join.predecessor_count <= 128) {
                         record->visibility_state = 2;
                         record->visible_join = index;
                         break;
@@ -216,13 +234,13 @@ void SchedulerContext::init_qkv(Runtime *runtime, SchedulerState *state) {
     q.mode = runtime->dev.qkv_batch;
     q.enabled = q.mode > 0 && q.mode < 7;
     for (int r = 0; r < 2; ++r) {
-        state->ready_queues[r].observe_metadata = q.mode >= 7 && q.mode <= 9;
+        state->ready_queues[r].observe_metadata = q.mode >= 7 && q.mode <= 15;
         for (int c = 0; c < 2; ++c)
-            state->streaming_preference_queues[c][r].observe_metadata = q.mode >= 7 && q.mode <= 9;
+            state->streaming_preference_queues[c][r].observe_metadata = q.mode >= 7 && q.mode <= 15;
     }
     q.trace.level = runtime->dev.qkv_trace_level;
     q.schedulers = sched_thread_num_;
-    if (!q.enabled && !q.trace.level) return;
+    if (!q.enabled && !q.trace.level && q.mode < 7) return;
     always_assert(q.schedulers <= simpler::tmr::QKV_THREADS);
     for (int t = 0; t < q.schedulers; ++t) {
         int c = aicpu_cluster_ids_[t];
@@ -598,9 +616,12 @@ void SchedulerContext::dispatch_shape(
     if (!cores.has_value()) return;
 
     while (cores.has_value() && !entered_drain) {
-        int want = remote ? 1 : cores.count();
+        int want = (remote || (sched_->qkv.mode >= 7 && sched_->qkv.mode <= 15 && disp_queues == sched_->ready_queues &&
+                               !is_mix)) ?
+                       1 :
+                       cores.count();
         ChipTaskSlotState *batch[CoreTracker::MAX_CLUSTERS * 3];
-        int got = pop_ready_tasks_batch(disp_queues, shape, thread_idx, batch, want);
+        int got = pop_ready_tasks_batch(disp_queues, shape, thread_idx, batch, want, !is_pending && !remote);
         if (got == 0) break;
 
         // sync_start exclusion gate.
@@ -737,13 +758,15 @@ void SchedulerContext::dispatch_shape(
             int32_t start = 0;
             int32_t claim = slot_state->claim_block_range(slot_state->logical_block_num, available, start);
             if (claim == 0) continue;
-            if (sched_->qkv.mode >= 7 && sched_->qkv.mode <= 9 && static_cast<int>(shape) < 2 &&
+            if (sched_->qkv.mode >= 7 && sched_->qkv.mode <= 15 && static_cast<int>(shape) < 2 &&
                 slot_state->logical_block_num == 1 && !slot_state->task_attrs.requires_sync_start() &&
                 !slot_state->task_attrs.has_predicate() && slot_state->task->target_aicpu_cluster < 0 &&
                 !slot_state->payload->placement.scope)
                 ++sched_->qkv.trace.streaming[thread_idx].eligible_claimed;
-            if (auto *record = sched_->qkv_record(*slot_state))
+            if (auto *record = sched_->qkv_record(*slot_state)) {
                 simpler::tmr::QkvTaskTrace::first(record->claim, get_sys_cnt_aicpu());
+                if (record->stream_override) ++sched_->qkv.trace.streaming[thread_idx].overrides;
+            }
             if (slot_state->payload->placement.reserved == 2) {
                 auto &row = sched_->qkv.threads[thread_idx];
                 int side = slot_state->task->target_aicpu_cluster;
@@ -1196,7 +1219,7 @@ int32_t SchedulerContext::try_early_dispatch(
     //     to delay only when every normal queue is drained.
     if (pmu_active || !tracker.has_any_free_slot()) return 0;
     for (int s = 0; s < NUM_RESOURCE_SHAPES; s++) {
-        if (sched_->ready_sync_queues[s].size() > 0 || sched_->ready_queues[s].size() > 0 ||
+        if (sched_->ready_sync_queues[s].size() > 0 || sched_->normal_ready_depth(s) > 0 ||
             (sched_->has_cluster_targets.load(std::memory_order_acquire) &&
              (sched_->cluster_ready_queues[aicpu_cluster_ids_[thread_idx]][s].size() > 0 ||
               sched_->auto_ready_queues[aicpu_cluster_ids_[thread_idx]][s].size() > 0))) {
@@ -1351,7 +1374,7 @@ int32_t SchedulerContext::resolve_and_dispatch(Runtime *runtime, int32_t thread_
             for (int s = 0; s < CHIP_SWIMLANE_NUM_QUEUE_SHAPES; s++) {
                 // Total normal-source ready depth of shape `s` = regular ready lane + the
                 // sync_start Tier-0 lane; both feed dispatch_ready_tasks for this shape.
-                size_t qsize = sched_->ready_queues[s].size() + sched_->ready_sync_queues[s].size();
+                size_t qsize = sched_->normal_ready_depth(s) + sched_->ready_sync_queues[s].size();
                 for (int cluster = 0; cluster < 2; cluster++) {
                     qsize +=
                         sched_->cluster_ready_queues[cluster][s].size() + sched_->auto_ready_queues[cluster][s].size();
@@ -1400,6 +1423,8 @@ int32_t SchedulerContext::resolve_and_dispatch(Runtime *runtime, int32_t thread_
 
     uint32_t placement_iteration = 0;
     while (true) {
+        if (sched_->qkv.mode >= 8 && sched_->qkv.mode <= 15 && thread_idx < sched_thread_num_)
+            publish_stream_resources(thread_idx);
         if ((sched_->qkv.enabled || sched_->qkv.trace.level) && thread_idx < sched_thread_num_) {
             // Sampling before the drain continue preserves pending-queue service
             // during sync drain; assignment only publishes queues, never cores.
@@ -2047,4 +2072,382 @@ int32_t SchedulerContext::resolve_and_dispatch(Runtime *runtime, int32_t thread_
 #endif
 
     return timeout_rc != 0 ? timeout_rc : cur_thread_completed;
+}
+
+namespace {
+constexpr uint64_t STREAM_TIME_MAX = (uint64_t(1) << 57) - 1;
+inline double stream_ticks_us(uint64_t tick) { return double(tick) * 1000000.0 / PLATFORM_PROF_SYS_CNT_FREQ; }
+}  // namespace
+void SchedulerContext::publish_stream_resources(int32_t thread_idx) {
+    using namespace simpler::tmr;
+    auto &summary = sched_->qkv.stream.threads[thread_idx].summary;
+    auto &tracker = core_trackers_[thread_idx];
+    const uint64_t now = get_sys_cnt_aicpu();
+    uint64_t best[2][48]{};
+    int counts[2]{};
+    int side = aicpu_cluster_ids_[thread_idx];
+    auto remaining = [&](ChipTaskSlotState *slot, bool running) {
+        if (!slot) return 0.0;
+        if (slot->payload->early_dispatch_state.load(std::memory_order_relaxed) == EARLY_DISPATCH_STAGING)
+            return double(INFINITY);
+        auto *r = sched_->qkv_record(*slot);
+        if (!r) return double(INFINITY);
+        double elapsed = 0;
+        if (running) {
+            uint64_t start = r->start_proxy.load(std::memory_order_acquire);
+            if (!start || r->proxy_kind.load() == 4) return double(INFINITY);
+            elapsed = stream_ticks_us(now - start);
+        }
+        return stream_remaining(
+            STREAM_SPANS, STREAM_SPAN_COUNT, r->launch_key, side, elapsed, running ? r->proxy_kind.load() : 2
+        );
+    };
+    for (int offset = 0; offset < tracker.core_num(); ++offset) {
+        int id = tracker.get_core_id_by_offset(offset);
+        auto &core = core_exec_states_[id];
+        int resource = offset % 3 ? 1 : 0;
+        double duration = remaining(core.running_slot_state, true) + remaining(core.pending_slot_state, false);
+        uint64_t release = std::isfinite(duration) ? now + uint64_t(duration * PLATFORM_PROF_SYS_CNT_FREQ / 1000000.0) :
+                                                     STREAM_TIME_MAX;
+        uint64_t packed = (std::min(release, STREAM_TIME_MAX) << 7) | uint64_t(id + 1);
+        best[resource][counts[resource]++] = packed;
+    }
+    uint64_t version = summary.version.fetch_add(1, std::memory_order_acq_rel);
+    for (int resource = 0; resource < 2; ++resource) {
+        summary.count[resource].store(counts[resource], std::memory_order_relaxed);
+        for (int j = 0; j < counts[resource]; ++j)
+            summary.slots[resource][j].store(best[resource][j], std::memory_order_relaxed);
+    }
+    summary.stamp.store(now, std::memory_order_relaxed);
+    summary.version.store(version + 2, std::memory_order_release);
+}
+int SchedulerContext::choose_stream_head(
+    int32_t thread_idx, ResourceShape shape, const uint64_t *indices, int n, bool immediate
+) {
+    using namespace simpler::tmr;
+    auto &q = sched_->qkv;
+    auto &stats = q.trace.streaming[thread_idx];
+    auto &feedback = q.stream.threads[thread_idx];
+    ++feedback.policy_calls;
+    if (!immediate) {
+        ++feedback.no_slot;
+        return 0;
+    }
+    auto idle = core_trackers_[thread_idx].get_dispatchable_cores(shape, CoreTracker::DispatchPhase::IDLE);
+    if (!idle.has_value()) {
+        ++feedback.no_slot;
+        return 0;
+    }
+    int local_id = core_trackers_[thread_idx].get_core_id_by_offset(idle.pop_first());
+    uint64_t begin = get_sys_cnt_aicpu(), epoch = q.trace.published_epoch.load(std::memory_order_acquire);
+    double now = stream_ticks_us(begin), max_age = 0;
+    uint64_t oldest_stamp = begin, context_hash = 1469598103934665603ULL, join_task = 0;
+    StreamCandidate tasks[3];
+    for (int i = 0; i < n; ++i) {
+        if (!indices[i] || indices[i] > QKV_TRACE_TASKS) return 0;
+        const auto &r = q.trace.tasks[indices[i] - 1];
+        if (!r.stream_eligible) return 0;
+        tasks[i].id = r.task;
+        tasks[i].ready_us = stream_ticks_us(r.ready.load(std::memory_order_acquire));
+        tasks[i].resource = static_cast<int>(shape);
+        for (int c = 0; c < 2; ++c)
+            tasks[i].span_us[c] = stream_remaining(STREAM_SPANS, STREAM_SPAN_COUNT, r.launch_key, c, 0, 0);
+        if (!std::isfinite(tasks[i].span_us[0]) || !std::isfinite(tasks[i].span_us[1])) {
+            ++feedback.missing_span;
+            return 0;
+        }
+    }
+    StreamSlot slots[STREAM_MAX_SLOTS];
+    bool seen[STREAM_MAX_SLOTS]{};
+    int slot_count = 0, local = -1;
+    ++feedback.snapshots;
+    // Every compatible physical slot appears once, including committed pending work.
+    for (int t = 0; t < q.schedulers; ++t) {
+        auto &summary = q.stream.threads[t].summary;
+        uint64_t before = summary.version.load(std::memory_order_acquire);
+        uint64_t stamp = summary.stamp.load(std::memory_order_relaxed), words[2][48];
+        int counts[2];
+        for (int resource = 0; resource < 2; ++resource) {
+            counts[resource] = summary.count[resource].load(std::memory_order_relaxed);
+            if (counts[resource] < 0 || counts[resource] > 48) {
+                ++feedback.stale;
+                return 0;
+            }
+            for (int k = 0; k < counts[resource]; ++k)
+                words[resource][k] = summary.slots[resource][k].load(std::memory_order_relaxed);
+        }
+        std::atomic_thread_fence(std::memory_order_acquire);
+        uint64_t after = summary.version.load(std::memory_order_acquire);
+        if (!stamp) {
+            ++feedback.uninitialized;
+            return 0;
+        }
+        double age = begin >= stamp ? stream_ticks_us(begin - stamp) : 0;
+        if (before != after || (after & 1) || age > STREAM_MAX_AGE_US) {
+            ++feedback.stale;
+            return 0;
+        }
+        max_age = std::max(max_age, age);
+        oldest_stamp = std::min(oldest_stamp, stamp);
+        for (int resource = 0; resource < 2; ++resource)
+            for (int slot = 0; slot < counts[resource]; ++slot) {
+                auto word = words[resource][slot];
+                if (word) {
+                    int id = int(word & 127) - 1;
+                    if (id < 0 || id >= STREAM_MAX_SLOTS || seen[id] || slot_count == STREAM_MAX_SLOTS) {
+                        ++feedback.stale;
+                        return 0;
+                    }
+                    seen[id] = true;
+                    if (id == local_id && resource == static_cast<int>(shape)) local = slot_count;
+                    slots[slot_count++] = {
+                        (word >> 7) == STREAM_TIME_MAX ? INFINITY : stream_ticks_us(word >> 7), aicpu_cluster_ids_[t],
+                        resource, id
+                    };
+                }
+            }
+    }
+    uint64_t captured = get_sys_cnt_aicpu();
+    max_age = stream_ticks_us(captured - oldest_stamp);
+    if (max_age > STREAM_MAX_AGE_US) {
+        ++feedback.stale;
+        return 0;
+    }
+    now = stream_ticks_us(captured);
+    for (int i = 0; i < slot_count; ++i) {
+        double delay = std::max(0.0, slots[i].available_us - now);
+        uint64_t bucket = std::isfinite(delay) ? uint64_t(std::min(delay, 1000000.0) * 2) : 2000001;
+        context_hash = (context_hash ^ uint64_t(slots[i].group)) * 1099511628211ULL;
+        context_hash = (context_hash ^ bucket) * 1099511628211ULL;
+    }
+    if (local < 0) {
+        ++feedback.uninitialized;
+        return 0;
+    }
+    slots[local].available_us = now;
+    StreamJoin join;
+    int join_state = 0;
+    if (q.mode != 8) {
+        for (int i = 0; i < n && !join.complete; ++i) {
+            const auto &r = q.trace.tasks[indices[i] - 1];
+            auto overflow = r.successor_overflow.load(std::memory_order_acquire);
+            if (overflow && overflow <= epoch) {
+                ++feedback.join_budget;
+                join_state = 3;
+                continue;
+            }
+            for (int k = 0; k < 2 && !join.complete; ++k) {
+                auto si = r.successors[k].load(std::memory_order_acquire);
+                if (!si || si > QKV_TRACE_TASKS) continue;
+                const auto &j = q.trace.tasks[si - 1];
+                if (j.submit_epoch > epoch) continue;
+                uint64_t reg = j.registered_epoch.load(std::memory_order_acquire);
+                if (!reg || reg > epoch) {
+                    join_state = 1;
+                    continue;
+                }
+                if (j.predecessor_count > 128) {
+                    ++feedback.join_budget;
+                    join_state = 3;
+                    continue;
+                }
+                join.queued_count = 0;
+                join.count = j.predecessor_count;
+                join.complete = join.count > 0;
+                for (int p = 0; p < join.count; ++p) {
+                    auto pi = j.predecessors[p];
+                    int duplicate = -1;
+                    for (int previous = 0; previous < p; ++previous)
+                        if (j.predecessors[previous] == pi) {
+                            duplicate = previous;
+                            break;
+                        }
+                    if (duplicate >= 0) {
+                        join.candidate[p] = join.candidate[duplicate];
+                        join.committed_finish_us[p] = join.committed_finish_us[duplicate];
+                        continue;
+                    }
+                    join.candidate[p] = -1;
+                    for (int c = 0; c < n; ++c)
+                        if (pi == indices[c]) join.candidate[p] = c;
+                    if (join.candidate[p] >= 0) continue;
+                    if (!pi || pi > QKV_TRACE_TASKS) {
+                        join.complete = false;
+                        break;
+                    }
+                    const auto &pred = q.trace.tasks[pi - 1];
+                    uint64_t fin = pred.fin.load(std::memory_order_acquire);
+                    if (fin && fin <= captured) {
+                        join.committed_finish_us[p] = stream_ticks_us(fin);
+                        continue;
+                    }
+                    uint64_t start = pred.start_proxy.load(std::memory_order_acquire);
+                    int side = pred.dispatch_side.load(std::memory_order_acquire);
+                    if (!start || side < 0) {
+                        if (pred.claim.load(std::memory_order_acquire) ||
+                            pred.dispatch.load(std::memory_order_acquire)) {
+                            join.complete = false;
+                            break;
+                        }
+                        uint64_t ready = pred.ready.load(std::memory_order_acquire);
+                        if (!ready || ready > captured || pred.blocks != 1 || pred.shape > 1) {
+                            join.complete = false;
+                            break;
+                        }
+                        StreamCandidate work{pred.task, stream_ticks_us(ready), {}, pred.shape};
+                        for (int c = 0; c < 2; ++c)
+                            work.span_us[c] =
+                                stream_remaining(STREAM_SPANS, STREAM_SPAN_COUNT, pred.launch_key, c, 0, 0);
+                        if (!std::isfinite(work.span_us[0]) || !std::isfinite(work.span_us[1])) {
+                            join.complete = false;
+                            break;
+                        }
+                        int group = -1;
+                        for (int g = 0; g < join.queued_count; ++g)
+                            if (join.queued[g].task.resource == work.resource &&
+                                join.queued[g].task.span_us[0] == work.span_us[0] &&
+                                join.queued[g].task.span_us[1] == work.span_us[1]) {
+                                group = g;
+                                break;
+                            }
+                        if (group < 0) {
+                            if (join.queued_count == 8) {
+                                join.complete = false;
+                                break;
+                            }
+                            group = join.queued_count++;
+                            join.queued[group].task = work;
+                            join.queued[group].count = 0;
+                        }
+                        ++join.queued[group].count;
+                        join.candidate[p] = -2 - group;
+                        continue;
+                    }
+                    if (start > captured || pred.proxy_kind.load() == 4) {
+                        join.complete = false;
+                        break;
+                    }
+                    double rem = stream_remaining(
+                        STREAM_SPANS, STREAM_SPAN_COUNT, pred.launch_key, side,
+                        std::max(0.0, now - stream_ticks_us(start)), pred.proxy_kind.load()
+                    );
+                    if (!std::isfinite(rem)) {
+                        join.complete = false;
+                        break;
+                    }
+                    join.committed_finish_us[p] = now + rem;
+                }
+                if (join.complete) {
+                    join_state = 2;
+                    join_task = j.task;
+                }
+            }
+        }
+    }
+
+    ++stats.comparisons;
+    int best = 1;
+    double predicted = -INFINITY, analytic = -INFINITY;
+    StreamInput features;
+    StreamPairResult best_result;
+    uint64_t linear_cost = 0, qkv_cost = 0;
+    bool model_domain = now - tasks[0].ready_us < STREAM_EXPIRY_US && join.queued_count == 0;
+    for (int i = 0; i < n; ++i) {
+        const auto &record = q.trace.tasks[indices[i] - 1];
+        int kernel = record.kernel[1];
+        model_domain = model_domain && record.shape == 1 && kernel >= 31 && kernel <= 34;
+    }
+    for (int a = 1; a < n; ++a) {
+        auto result = stream_compare(tasks, n, a, slots, slot_count, local, now, join);
+        if (!result.valid) continue;
+        auto input = stream_features(
+            tasks, n, a, slots, slot_count, local, now, join, result, q.trace.tasks[indices[a] - 1].predecessor_side
+        );
+        input.features[8] = join_state / 2.0f;
+        double value = result.gain;
+        if ((q.mode == 10 && STREAM_WEIGHTS.linear_admitted && model_domain) || q.mode == 14 || q.mode == 15) {
+            auto tick = get_sys_cnt_aicpu();
+            double residual = stream_linear(input, STREAM_WEIGHTS);
+            feedback.shadow_sink = result.gain + residual;
+            feedback.shadow_choice =
+                stream_admit(feedback.shadow_sink, STREAM_OPTIMISM_US, STREAM_GAIN_PAIRS, STREAM_EXTRA_US);
+            linear_cost += get_sys_cnt_aicpu() - tick;
+            if (q.mode == 10 && STREAM_WEIGHTS.linear_admitted && model_domain) value += residual;
+        }
+        if ((q.mode == 11 && STREAM_WEIGHTS.qkv_admitted && model_domain) || q.mode == 14 || q.mode == 15) {
+            auto tick = get_sys_cnt_aicpu();
+            double residual = stream_qkv(input, STREAM_WEIGHTS);
+            feedback.shadow_sink = result.gain + residual;
+            feedback.shadow_choice =
+                stream_admit(feedback.shadow_sink, STREAM_OPTIMISM_US, STREAM_GAIN_PAIRS, STREAM_EXTRA_US);
+            qkv_cost += get_sys_cnt_aicpu() - tick;
+            if (q.mode == 11 && STREAM_WEIGHTS.qkv_admitted && model_domain) value += residual;
+        }
+        if (value > predicted) {
+            best = a;
+            predicted = value;
+            analytic = result.gain;
+            features = input;
+            best_result = result;
+        }
+    }
+    if (best_result.used_join) ++feedback.join_usable;
+    else ++feedback.join_missing;
+    int chosen = 0, reason = 0;
+    double cost = stream_ticks_us(get_sys_cnt_aicpu() - begin);
+    if (q.mode == 12 || q.mode == 13) {
+        int expected = -1;
+        if (q.stream.forced_owner.compare_exchange_strong(expected, thread_idx)) {
+            chosen = q.mode == 13 ? best : 0;
+            ++feedback.forced;
+            reason = 5;
+        }
+    } else if (cost > 5) {
+        ++feedback.budget;
+        reason = 4;
+    } else if (!STREAM_BOARD_CALIBRATED ||
+               !stream_admit(predicted, STREAM_OPTIMISM_US, STREAM_GAIN_PAIRS, STREAM_EXTRA_US)) {
+        ++feedback.no_gain_calibration;
+        reason = 2;
+    } else
+        chosen = stream_admitted_choice(
+            predicted, best, cost, STREAM_BOARD_CALIBRATED, STREAM_GAIN_PAIRS, STREAM_OPTIMISM_US, STREAM_EXTRA_US
+        );
+
+    if (feedback.cost_count < 2048 && (q.trace.level || q.mode >= 14)) {
+        uint64_t i = feedback.cost_count++;
+        feedback.cost_ticks[i] = get_sys_cnt_aicpu() - begin;
+        feedback.linear_ticks[i] = linear_cost;
+        feedback.qkv_ticks[i] = qkv_cost;
+    }
+    if (q.trace.level && feedback.decisions_count < 1024) {
+        auto &d = feedback.decisions[feedback.decisions_count++];
+        d.context_hash = context_hash;
+        d.join_task = best_result.used_join ? join_task : 0;
+        d.dominated = 0;
+        for (int p = 0; p < join.count && best_result.used_join; ++p)
+            if (join.candidate[p] >= 0) d.dominated |= 1u << join.candidate[p];
+        d.tick = begin;
+        d.epoch = epoch;
+        d.n = n;
+        d.side = aicpu_cluster_ids_[thread_idx];
+        d.chosen = chosen;
+        d.join_state = join.complete && !best_result.used_join ? 4 : join_state;
+        d.reason = reason;
+        d.cost_us = cost;
+        d.age_us = max_age;
+        d.input = features;
+        for (int i = 0; i < n; ++i)
+            d.task[i] = tasks[i].id;
+        d.gains[0] = analytic;
+        d.gains[1] = predicted;
+        d.gains[2] = best;
+        d.ends[0] = best_result.default_end;
+        d.ends[1] = best_result.alternative_end;
+        if (q.mode == 12 || q.mode == 13) {
+            StreamJoin no_join;
+            d.c_gain = stream_compare(tasks, n, best, slots, slot_count, local, now, no_join).gain;
+        }
+    }
+    return chosen;
 }

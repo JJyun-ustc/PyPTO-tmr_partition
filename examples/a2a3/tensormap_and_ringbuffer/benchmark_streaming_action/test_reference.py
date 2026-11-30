@@ -94,9 +94,11 @@ class StreamingReferenceTest(unittest.TestCase):
         p, h, s = self.fixture()
         self.assertEqual(self.decision(p, h, replace(s, initialized=False)).reason, "uninitialized")
 
-    def test_expiry_vetoes_override_without_sleep(self):
+    def test_expiry_does_not_disable_resource_comparison(self):
         p, h, s = self.fixture()
-        self.assertEqual(self.decision(p, h, replace(s, now=10)).reason, "expired")
+        slots = (replace(s.slots[0], available=34), replace(s.slots[1], available=20))
+        d = self.decision(p, h, replace(s, now=20, slots=slots))
+        self.assertEqual(d.task_id, 2)
 
     def test_pending_is_not_idle(self):
         p, h, s = self.fixture()
@@ -131,10 +133,10 @@ class StreamingReferenceTest(unittest.TestCase):
 
     def test_fanin_overflow_does_not_truncate_max(self):
         p, h, s = self.fixture()
-        for i in range(3, 8):
+        for i in range(3, 133):
             p.submit(Task(i, "AIC", (1, 1)))
-        p.register_join(Join(7, (2, 3, 4, 5, 6), True))
-        s = replace(s, predecessor_finish=tuple((i, 100.0) for i in range(3, 7)))
+        p.register_join(Join(132, tuple(range(2, 131)), True))
+        s = replace(s, predecessor_finish=tuple((i, 100.0) for i in range(3, 131)))
         self.assertEqual(self.decision(p, h, s).gain, 8.0)
 
     def test_empty(self):

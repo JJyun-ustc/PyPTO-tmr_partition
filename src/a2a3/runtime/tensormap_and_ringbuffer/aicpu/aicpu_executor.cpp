@@ -34,6 +34,7 @@
 #include "common/kernel_args.h"
 #include "dispatch_payload.h"
 #include "runtime.h"
+#include "stream_calibration.h"
 #include "spin_hint.h"
 
 // Runtime headers (full struct definition for create/destroy + SIMPLER_SCOPE)
@@ -159,6 +160,11 @@ static void dump_qkv_round2(const simpler::tmr::QkvTrace &tr) {
         LOG_INFO("QKV_R2_TASKS %s", buffer);
         const auto &r = tr.tasks[i];
         LOG_INFO(
+            "STREAM_TASK_META task=%llu key=%llu units=%llu lane=%d producer_side=%d eligible=%d region=%llu",
+            (unsigned long long)r.task, (unsigned long long)r.launch_key, (unsigned long long)r.input_units, r.lane,
+            r.predecessor_side, int(r.stream_eligible), (unsigned long long)r.region_hash
+        );
+        LOG_INFO(
             "STREAM_VIS task=%llu registered=%llu observed=%llu state=%llu join_index=%llu fanin=%u physical_group=%d "
             "claim=%llu epoch=%llu succ0=%llu reg0=%llu succ1=%llu reg1=%llu",
             (unsigned long long)r.task, (unsigned long long)r.registered_at.load(),
@@ -167,6 +173,13 @@ static void dump_qkv_round2(const simpler::tmr::QkvTrace &tr) {
             (unsigned long long)r.claim.load(), (unsigned long long)r.captured_epoch,
             (unsigned long long)r.observed_successor[0], (unsigned long long)r.observed_registration[0],
             (unsigned long long)r.observed_successor[1], (unsigned long long)r.observed_registration[1]
+        );
+    }
+    for (uint32_t i = 0; i < tr.edge_count; ++i) {
+        const auto &edge = tr.edges[i];
+        LOG_INFO(
+            "STREAM_EDGE_META p=%llu c=%llu flags=%u registered=%llu", (unsigned long long)edge.producer,
+            (unsigned long long)edge.consumer, edge.flags, (unsigned long long)edge.registered
         );
     }
     for (uint32_t i = 0; i < tr.edge_count; i += 16) {
@@ -1146,27 +1159,105 @@ int32_t AicpuExecutor::run(Runtime *runtime) {
         // every subsequent run.
         if (rt != nullptr) {
             auto &q = rt->scheduler.qkv;
-            uint64_t stream_claimed = 0, stream_eligible_claimed = 0, stream_multi = 0, stream_race = 0;
+            uint64_t stream_claimed = 0, stream_eligible_claimed = 0, stream_multi = 0, stream_race = 0,
+                     stream_overrides = 0;
             for (const auto &row : q.trace.streaming) {
                 stream_claimed += row.claimed;
                 stream_eligible_claimed += row.eligible_claimed;
                 stream_multi += row.multiple;
                 stream_race += row.race;
+                stream_overrides += row.overrides;
             }
             LOG_INFO(
                 "STREAM_RUN mode=%d eligible=%llu claimed=%llu eligible_claimed=%llu multi=%llu race=%llu "
-                "tasks=%u dropped=%u overrides=0 calibration_admitted=0",
+                "tasks=%u dropped=%u overrides=%llu calibration_admitted=%d",
                 q.mode, (unsigned long long)q.eligible.load(), (unsigned long long)stream_claimed,
                 (unsigned long long)stream_eligible_claimed, (unsigned long long)stream_multi,
-                (unsigned long long)stream_race, q.trace.count, q.trace.dropped
+                (unsigned long long)stream_race, q.trace.count, q.trace.dropped, (unsigned long long)stream_overrides,
+                int(simpler::tmr::STREAM_BOARD_CALIBRATED)
             );
-            if (q.mode >= 7 && q.mode <= 9 && q.trace.level) {
+            LOG_INFO(
+                "STREAM_MODEL_INFO weights_sha=%s spans=%d pairs=%d board=%d", simpler::tmr::STREAM_WEIGHTS_SHA,
+                simpler::tmr::STREAM_SPAN_COUNT, simpler::tmr::STREAM_GAIN_PAIRS,
+                int(simpler::tmr::STREAM_BOARD_CALIBRATED)
+            );
+            if (q.mode >= 7 && q.mode <= 15) {
+                uint64_t lanes[3]{}, full = 0;
+                for (uint32_t i = 0; i < q.trace.count; ++i) {
+                    const auto &r = q.trace.tasks[i];
+                    if (!r.stream_eligible) continue;
+                    ++lanes[r.lane];
+                    full += r.lane == 0 && r.predecessor_side >= 0;
+                }
                 LOG_INFO(
-                    "STREAM_SUMMARY mode=%d eligible=%llu tasks=%u dropped=%u neutral_only=1 calibration_admitted=0",
-                    q.mode, (unsigned long long)q.eligible.load(), q.trace.count, q.trace.dropped
+                    "STREAM_LANES neutral=%llu side0=%llu side1=%llu full_fallback=%llu", (unsigned long long)lanes[0],
+                    (unsigned long long)lanes[1], (unsigned long long)lanes[2], (unsigned long long)full
+                );
+            }
+            if (q.mode >= 7 && q.mode <= 15 && q.trace.level) {
+                LOG_INFO(
+                    "STREAM_SUMMARY mode=%d eligible=%llu tasks=%u dropped=%u producer_lanes=1 calibration_admitted=%d",
+                    q.mode, (unsigned long long)q.eligible.load(), q.trace.count, q.trace.dropped,
+                    int(simpler::tmr::STREAM_BOARD_CALIBRATED)
                 );
                 for (int t = 0; t < 6; ++t) {
                     const auto &s = q.trace.streaming[t];
+                    const auto &p = q.stream.threads[t];
+                    LOG_INFO(
+                        "STREAM_POLICY t=%d calls=%llu snapshots=%llu stale=%llu uninitialized=%llu missing_span=%llu "
+                        "no_slot=%llu uncalibrated=%llu joins=%llu unknown_join=%llu join_budget=%llu budget=%llu "
+                        "forced=%llu edges=%llu edge_dropped=%llu",
+                        t, (unsigned long long)p.policy_calls, (unsigned long long)p.snapshots,
+                        (unsigned long long)p.stale, (unsigned long long)p.uninitialized,
+                        (unsigned long long)p.missing_span, (unsigned long long)p.no_slot,
+                        (unsigned long long)p.no_gain_calibration, (unsigned long long)p.join_usable,
+                        (unsigned long long)p.join_missing, (unsigned long long)p.join_budget,
+                        (unsigned long long)p.budget, (unsigned long long)p.forced, (unsigned long long)p.edge_count,
+                        (unsigned long long)p.edge_dropped
+                    );
+                    for (uint64_t i = 0; i < p.edge_count; ++i)
+                        LOG_INFO(
+                            "STREAM_EDGE_RELEASE t=%d p=%llu c=%llu tick=%llu", t,
+                            (unsigned long long)p.edges[i].producer, (unsigned long long)p.edges[i].consumer,
+                            (unsigned long long)p.edges[i].tick
+                        );
+                    for (uint64_t i = 0; i < p.cost_count; ++i)
+                        LOG_INFO(
+                            "STREAM_POLICY_COST t=%d ticks=%llu linear_ticks=%llu qkv_ticks=%llu", t,
+                            (unsigned long long)p.cost_ticks[i], (unsigned long long)p.linear_ticks[i],
+                            (unsigned long long)p.qkv_ticks[i]
+                        );
+                    for (uint64_t i = 0; i < p.decisions_count; ++i) {
+                        const auto &d = p.decisions[i];
+                        LOG_INFO(
+                            "STREAM_ACTION_CONTEXT tick=%llu context=%llu join_task=%llu dominated=%u alternative=%d "
+                            "c_gain=%.9g",
+                            (unsigned long long)d.tick, (unsigned long long)d.context_hash,
+                            (unsigned long long)d.join_task, d.dominated, int(d.gains[2]), d.c_gain
+                        );
+                        char feature_text[4096];
+                        size_t feature_pos = 0;
+                        for (int k = 0; k < 84; ++k) {
+                            float value = k < 12 ? d.input.features[k] :
+                                                   (k < 76 ? d.input.events[(k - 12) / 8][(k - 12) % 8] :
+                                                             float(d.input.mask[k - 76]));
+                            feature_pos += std::snprintf(
+                                feature_text + feature_pos, sizeof(feature_text) - feature_pos, "%s%.9g", k ? "," : "",
+                                value
+                            );
+                        }
+                        LOG_INFO("STREAM_FEATURE tick=%llu x=%s", (unsigned long long)d.tick, feature_text);
+
+                        LOG_INFO(
+                            "STREAM_ACTION t=%d tick=%llu epoch=%llu side=%d n=%d u=%llu v=%llu third=%llu chosen=%d "
+                            "join_state=%d reason=%d gain=%.9g predicted=%.9g a0=%.9g a1=%.9g cost_us=%.9g age_us=%.9g",
+                            t, (unsigned long long)d.tick, (unsigned long long)d.epoch, d.side, d.n,
+                            (unsigned long long)d.task[0], (unsigned long long)d.task[1], (unsigned long long)d.task[2],
+                            d.chosen, d.join_state, d.reason, d.gains[0], d.gains[1], d.ends[0], d.ends[1], d.cost_us,
+                            d.age_us
+                        );
+                    }
+
                     LOG_INFO(
                         "STREAM_THREAD t=%d pops=%llu heads=%llu single=%llu multi=%llu race=%llu empty=%llu "
                         "comparisons=%llu overrides=%llu uncalibrated=%llu samples=%llu claimed=%llu "

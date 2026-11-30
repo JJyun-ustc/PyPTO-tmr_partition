@@ -10,6 +10,7 @@
 """Same-process policy switching, poison goldens, and frozen blocked measurements."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import multiprocessing
@@ -26,19 +27,49 @@ import torch
 from simpler_setup.goldens.qwen3_14b_decode import CACHE_ROWS, HEAD_DIM, N_LAYERS, NUM_KV_HEADS
 
 ROOT = Path(__file__).resolve().parents[4]
-MODES = {"shared": 0, "structure": 7, "C_guarded": 8, "D_guarded": 9}
+MODES = {
+    "shared": 0,
+    "structure": 7,
+    "C": 8,
+    "D": 9,
+    "E_linear": 10,
+    "F_qkv": 11,
+    "force_default": 12,
+    "force_alternative": 13,
+    "shadow": 14,
+    "C_guarded": 8,
+    "D_guarded": 9,
+}
 
 
-def schedule(phase):
-    modes = list(MODES)
+def cpu_configuration():
+    affinity = sorted(os.sched_getaffinity(0))
+    topology = []
+    for cpu in affinity:
+        base = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology")
+        topology.append(
+            [cpu, (base / "physical_package_id").read_text().strip(), (base / "core_id").read_text().strip()]
+        )
+    return {
+        "affinity": affinity,
+        "topology": topology,
+        "torch_threads": 2,
+        "OMP_NUM_THREADS": 2,
+        "OPENBLAS_NUM_THREADS": 2,
+        "MKL_NUM_THREADS": 2,
+    }
+
+
+def schedule(phase, modes=None):
+    modes = list(modes or ("shared", "structure", "C", "D"))
     if phase in ("smoke", "golden", "diagnose"):
         order = modes + (["shared"] if phase == "smoke" else [])
         return [{"mode": mode, "period": -1, "warmup": False, "ordinal": i} for i, mode in enumerate(order)]
     result = []
     periods = 12 if phase == "formal" else 1
     for period in range(periods):
-        order = modes[period % 4 :] + modes[: period % 4]
-        if (period // 4) % 2:
+        order = modes[period % len(modes) :] + modes[: period % len(modes)]
+        if (period // len(modes)) % 2:
             order = order[::-1]
         for mode in order:
             for sample in range(6):
@@ -156,34 +187,23 @@ def worker_main(manifest):
 
 
 def parse_host(text, expected, require_timing=True):
-    samples = []
-    active = None
+    starts = [json.loads(x) for x in re.findall(r"^STREAM_SAMPLE_BEGIN (.+)$", text, re.M)]
+    ends = [int(x) for x in re.findall(r"^STREAM_SAMPLE_END (\d+)$", text, re.M)]
+    if starts != expected or ends != list(range(len(expected))):
+        raise ValueError("truncated or changed sample labels")
+    timings = {}
     for line in text.splitlines():
-        if line.startswith("STREAM_SAMPLE_BEGIN "):
-            if active is not None:
-                raise ValueError("overlapping runs")
-            active = json.loads(line.split(" ", 1)[1])
-            active["values_ms"] = []
-        match = re.search(r"name=chip\.run\.runner_run\.device_wall ts=\d+ dur=(\d+)\b", line)
-        if match:
-            if active is None:
-                raise ValueError("unlabelled device timing")
-            active["values_ms"].append(int(match[1]) / 1e6)
-        if line.startswith("STREAM_SAMPLE_END "):
-            if (
-                active is None
-                or active["ordinal"] != int(line.split()[1])
-                or len(active["values_ms"]) > 1
-                or (require_timing and len(active["values_ms"]) != 1)
-            ):
-                raise ValueError("sample/timing mismatch")
-            values = active.pop("values_ms")
-            active["device_wall_ms"] = values[0] if values else None
-            samples.append(active)
-            active = None
-    if active is not None or len(samples) != len(expected):
-        raise ValueError("truncated host samples")
-    return samples
+        if "name=chip.run.runner_run.device_wall " not in line:
+            continue
+        inv = int(re.search(r"\binv=(\d+)\b", line)[1])
+        if inv in timings:
+            raise ValueError("duplicate native invocation")
+        timings[inv] = int(re.search(r"\bdur=(\d+)\b", line)[1]) / 1e6
+    if require_timing and set(timings) != set(range(1, len(expected) + 1)):
+        raise ValueError("native timing coverage mismatch")
+    return [
+        {**label, "native_invocation_id": i + 1, "device_wall_ms": timings.get(i + 1)} for i, label in enumerate(starts)
+    ]
 
 
 def read_device(folder):
@@ -206,18 +226,46 @@ def controller(args):
     spec.loader.exec_module(baseline)
     fingerprint, preflight = baseline.fingerprint, baseline.preflight
 
+    if args.phase == "formal":
+        current = fingerprint()
+        for phase, evidence in (("golden", args.golden_results), ("pilot", args.pilot_results)):
+            if evidence is None:
+                raise ValueError(f"formal timing requires --{phase}-results from the frozen binary")
+            previous = json.loads((evidence / "manifest.json").read_text())
+            exit_status = json.loads((evidence / "exit.json").read_text())
+            if previous["phase"] != phase or previous["fingerprints"] != current or exit_status["returncode"]:
+                raise ValueError(f"{phase} evidence is stale, failed or uses another binary")
+            if (
+                previous["seq_len"] != args.seq_len
+                or previous.get("card") != args.card
+                or previous.get("cpu_configuration") != cpu_configuration()
+            ):
+                raise ValueError(f"{phase} evidence uses another input or card")
+            previous_modes = {r["mode"] for r in previous["schedule"]}
+            if not set(args.policies).issubset(previous_modes) or not (evidence / "samples.json").exists():
+                raise ValueError(f"{phase} evidence lacks a requested policy or complete samples")
+        header = (ROOT / "src/a2a3/runtime/tensormap_and_ringbuffer/runtime/stream_calibration.h").read_text()
+        if (
+            any(p in ("C", "D", "C_guarded", "D_guarded") for p in args.policies)
+            and "STREAM_BOARD_CALIBRATED = true" not in header
+        ):
+            raise ValueError("formal C/D comparison requires real paired gain and span calibration")
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=False)
     (folder / "ascend").mkdir()
     manifest = {
         "phase": args.phase,
+        "card": args.card,
+        "cpu_configuration": cpu_configuration(),
         "seq_len": args.seq_len,
-        "schedule": schedule(args.phase),
+        "schedule": schedule(args.phase, args.policies),
         "modes": MODES,
         "admitted_locality_classes": [],
-        "C_D_active": False,
-        "reason": "No Qwen paired locality/action calibration admitted; neutral queues and default-only C/D",
-        "hardware": preflight(3),
+        "C_D_implemented": True,
+        "C_D_active": "STREAM_BOARD_CALIBRATED = true"
+        in (ROOT / "src/a2a3/runtime/tensormap_and_ringbuffer/runtime/stream_calibration.h").read_text(),
+        "reason": "Actual three-head comparison is wired; span and gain calibration control admission",
+        "hardware": preflight(args.card),
         "fingerprints": fingerprint(),
     }
     manifest_path = folder / "manifest.json"
@@ -274,7 +322,23 @@ def main():
     parser.add_argument("phase", choices=("smoke", "golden", "diagnose", "pilot", "formal"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seq-len", type=int, default=3500)
-    controller(parser.parse_args())
+    parser.add_argument("--card", type=int, default=1)
+    parser.add_argument("--policies", nargs="+", choices=list(MODES), default=["shared", "structure", "C", "D"])
+    parser.add_argument("--admission", type=Path)
+    parser.add_argument("--golden-results", type=Path)
+    parser.add_argument("--pilot-results", type=Path)
+    args = parser.parse_args()
+    if any(p in ("E_linear", "F_qkv") for p in args.policies):
+        header = ROOT / "src/a2a3/runtime/tensormap_and_ringbuffer/runtime/stream_calibration.h"
+        if not args.admission:
+            parser.error("learned policies require --admission with frozen export evidence")
+        admission = json.loads(args.admission.read_text())
+        if admission.get("header_sha256") != hashlib.sha256(header.read_bytes()).hexdigest():
+            parser.error("admission does not match the frozen calibration header")
+        for policy, field in (("E_linear", "linear_dispatch"), ("F_qkv", "qkv_dispatch")):
+            if policy in args.policies and not admission.get(field):
+                parser.error(f"{policy} failed board calibration, quality or AICPU cost admission")
+    controller(args)
 
 
 if __name__ == "__main__":

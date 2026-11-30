@@ -284,7 +284,8 @@ private:
     }
 
     int pop_ready_tasks_batch(
-        ChipReadyQueue *queues, ResourceShape shape, int32_t thread_idx, ChipTaskSlotState **out, int max_count
+        ChipReadyQueue *queues, ResourceShape shape, int32_t thread_idx, ChipTaskSlotState **out, int max_count,
+        bool immediate = false
     );
 
     void build_payload(
@@ -313,6 +314,8 @@ private:
     };
 
     void publish_partition_resources(int32_t thread_idx);
+    void publish_stream_resources(int32_t thread_idx);
+    int choose_stream_head(int32_t thread_idx, ResourceShape shape, const uint64_t *indices, int n, bool immediate);
 
 public:
     void init_qkv(Runtime *runtime, SchedulerState *state);

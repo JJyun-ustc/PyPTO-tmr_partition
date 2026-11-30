@@ -87,7 +87,7 @@ class Prefix:
             return None
         for jid in sorted(candidates):
             j = self.joins[jid]
-            if j.registered and j.completion_gated and len(j.predecessors) <= 4:
+            if j.registered and j.completion_gated and len(j.predecessors) <= 128:
                 return j
         return None
 
@@ -201,8 +201,6 @@ def compare(prefix, heads, snapshot, policy="D", gate=Gate(), expiry=10.0, max_a
     if not other:
         return default("single_candidate")
     t = other[0]
-    if max(snapshot.now - u.ready, snapshot.now - t.ready) >= expiry:
-        return default("expired", t)
     if not snapshot.initialized:
         return default("uninitialized", t)
     if snapshot.summary_age > max_age:

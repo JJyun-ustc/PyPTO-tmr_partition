@@ -1224,3 +1224,95 @@ TEST_F(SchedulerStateTest, StreamingPreferenceCannotConsumeLegacyAutomaticWork) 
     EXPECT_FALSE(sched.streaming_lane(ResourceShape::AIC, 2).observe_head(token));
     EXPECT_EQ(sched.auto_ready_queues[1][0].size(), 1u);
 }
+
+TEST_F(SchedulerStateTest, StreamingProducerLaneIsSoftAndUsesTheOriginalBlockClaim) {
+    sched.qkv.mode = 9;
+    ChipTaskSlotState producer, consumer;
+    init_slot(producer, CHIP_TASK_COMPLETED, 0, 1);
+    init_slot(consumer, CHIP_TASK_PENDING, 1, 0);
+    producer.task->task_id = TaskId::make(0, 100);
+    consumer.task->task_id = TaskId::make(0, 101);
+    sched.qkv_trace_create(producer);
+    sched.qkv.trace.tasks[0].dispatch_side.store(0);
+    sched.qkv_trace_create(consumer);
+    auto &r = sched.qkv.trace.tasks[1];
+    r.predecessor_count = 1;
+    r.predecessors[0] = 1;
+    sched.push_ready_routed(&consumer);
+    EXPECT_EQ(sched.ready_queues[0].size(), 0u);
+    EXPECT_EQ(sched.normal_ready_depth(0), 1u);
+    EXPECT_EQ(r.lane, 1);
+    EXPECT_EQ(consumer.task->target_aicpu_cluster, -1);
+    EXPECT_EQ(sched.streaming_lane(ResourceShape::AIC, 1).pop(), &consumer);
+    int start = -1;
+    EXPECT_EQ(consumer.claim_block_range(1, 1, start), 1);
+    EXPECT_EQ(consumer.claim_block_range(1, 1, start), 0);
+}
+
+TEST_F(SchedulerStateTest, StreamingFullProducerLaneFallsBackWithoutSecondPublication) {
+    sched.qkv.mode = 8;
+    ChipTaskSlotState producer, consumer;
+    init_slot(producer, CHIP_TASK_COMPLETED, 0, 1);
+    init_slot(consumer, CHIP_TASK_PENDING, 1, 0);
+    producer.task->task_id = TaskId::make(0, 110);
+    consumer.task->task_id = TaskId::make(0, 111);
+    sched.qkv_trace_create(producer);
+    sched.qkv.trace.tasks[0].dispatch_side.store(1);
+    sched.qkv_trace_create(consumer);
+    auto &r = sched.qkv.trace.tasks[1];
+    r.predecessor_count = 1;
+    r.predecessors[0] = 1;
+    ChipTaskSlotState filler[64]{};
+    auto &lane = sched.streaming_lane(ResourceShape::AIC, 2);
+    for (auto &task : filler)
+        ASSERT_TRUE(lane.push(&task));
+    sched.push_ready_routed(&consumer);
+    sched.push_ready_routed(&consumer);
+    EXPECT_EQ(sched.qkv.eligible.load(), 1u);
+    EXPECT_EQ(r.lane, 0);
+    EXPECT_EQ(sched.ready_queues[0].pop(), &consumer);
+    EXPECT_EQ(sched.ready_queues[0].pop(), nullptr);
+    EXPECT_EQ(lane.size(), 64u);
+}
+
+TEST_F(SchedulerStateTest, StreamingLearnedAndInterventionModesPreserveUniqueReadyPublication) {
+    for (int mode = 10; mode <= 15; ++mode) {
+        sched.qkv.mode = mode;
+        ChipTaskSlotState task;
+        init_slot(task, CHIP_TASK_PENDING, 1, 0);
+        task.task->task_id = TaskId::make(0, mode);
+        sched.qkv_trace_create(task);
+        sched.push_ready_routed(&task);
+        sched.push_ready_routed(&task);
+        EXPECT_EQ(sched.ready_queues[0].pop(), &task);
+        EXPECT_EQ(sched.ready_queues[0].pop(), nullptr);
+    }
+}
+
+#include "stream_policy.h"
+TEST(StreamingActionTest, RegisteredHighFaninJoinUsesTheMaximumWithoutTruncation) {
+    using namespace simpler::tmr;
+    StreamCandidate tasks[2] = {{1, 0, {2, 10}, 0}, {2, 0, {4, 14}, 0}};
+    StreamSlot slots[2] = {{14, 0, 0}, {0, 1, 0}};
+    StreamJoin join;
+    join.complete = true;
+    join.count = 128;
+    for (int i = 0; i < 128; ++i) {
+        join.candidate[i] = -1;
+        join.committed_finish_us[i] = i == 127 ? 30 : 0;
+    }
+    join.candidate[0] = 1;
+    auto result = stream_compare(tasks, 2, 1, slots, 2, 1, 0, join);
+    EXPECT_TRUE(result.used_join);
+    EXPECT_DOUBLE_EQ(result.gain, 0);
+    join.complete = false;
+    EXPECT_DOUBLE_EQ(stream_compare(tasks, 2, 1, slots, 2, 1, 0, join).gain, 8);
+}
+
+TEST(StreamingActionTest, ConditionalTailKeepsClockProxyFamiliesSeparate) {
+    using namespace simpler::tmr;
+    StreamSpan spans[] = {{123, 0, 1, {6, 6, 6, 8, 8, 8, 10, 10, 10, 10, 15, 15, 15, 17, 17, 17}}};
+    EXPECT_DOUBLE_EQ(stream_remaining(spans, 1, 123, 0, 11, 1), 5);
+    EXPECT_TRUE(std::isinf(stream_remaining(spans, 1, 123, 0, 18, 1)));
+    EXPECT_TRUE(std::isinf(stream_remaining(spans, 1, 123, 0, 0, 2)));
+}

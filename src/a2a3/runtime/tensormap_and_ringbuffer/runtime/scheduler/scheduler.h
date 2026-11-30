@@ -82,7 +82,7 @@ struct ChipReadyQueueSlot {
 struct alignas(64) ChipReadyQueue {
     ChipReadyQueueSlot *slots;
     uint64_t capacity;
-    uint64_t mask;        // capacity - 1
+    uint64_t mask;  // capacity - 1
     uint64_t observe_metadata{0};
     char _pad0[64 - 32];  // Pad to own cache line
 
@@ -626,6 +626,38 @@ struct SchedulerState {
         r.mask = slot.active_mask.core_mask();
         r.blocks = slot.logical_block_num;
         r.sync = slot.task_attrs.requires_sync_start();
+        uint64_t key = 1469598103934665603ULL;
+        auto hash = [&](uint64_t value) {
+            key = (key ^ value) * 1099511628211ULL;
+        };
+        hash(shape);
+        hash(r.mask);
+        hash(r.blocks);
+        for (int k = 0; k < 3; ++k)
+            hash(uint32_t(slot.task->kernel_id[k]));
+        for (int i = 0; i < slot.payload->tensor_count; ++i) {
+            const auto &tensor = slot.payload->tensors[i];
+            uint64_t units = 1;
+            hash(static_cast<int>(tensor.dtype));
+            hash(tensor.ndims);
+            for (uint32_t d = 0; d < tensor.ndims; ++d) {
+                hash(tensor.shapes[d]);
+                units *= tensor.shapes[d];
+            }
+            r.input_units += units;
+        }
+        for (int i = 0; i < slot.payload->scalar_count; ++i)
+            hash(slot.payload->scalars[i]);
+        r.launch_key = key;
+        r.region_hash = 1469598103934665603ULL;
+        for (int i = 0; i < slot.payload->tensor_count; ++i) {
+            const auto &tensor = slot.payload->tensors[i];
+            r.region_hash = (r.region_hash ^ tensor.buffer.addr) * 1099511628211ULL;
+            r.region_hash = (r.region_hash ^ tensor.start_offset) * 1099511628211ULL;
+            for (uint32_t d = 0; d < tensor.ndims; ++d)
+                r.region_hash = (r.region_hash ^ tensor.strides[d]) * 1099511628211ULL;
+        }
+        r.edge_base = qkv.trace.edge_count;
         for (int k = 0; k < 3; ++k)
             r.kernel[k] = slot.task->kernel_id[k];
         slot.payload->placement.group = index + 1;
@@ -634,7 +666,7 @@ struct SchedulerState {
             for_each_fanin_slot_state(*slot.payload, [&](ChipTaskSlotState *producer, DepFlags flags) {
                 if (!dep_has_wait(flags)) return;
                 uint32_t pi = producer->payload->placement.group;
-                if (r.predecessor_count < 4) r.predecessors[r.predecessor_count] = pi;
+                if (r.predecessor_count < 128) r.predecessors[r.predecessor_count] = pi;
                 ++r.predecessor_count;
                 auto *pr = qkv_record(*producer);
                 if (pr == nullptr) return;
@@ -652,11 +684,21 @@ struct SchedulerState {
     }
     void qkv_registration_complete(ChipTaskSlotState &slot) {
         if (auto *r = qkv_record(slot)) {
-            r->registered_at.store(get_sys_cnt_aicpu(), std::memory_order_release);
+            uint64_t registered = get_sys_cnt_aicpu();
+            r->registered_at.store(registered, std::memory_order_release);
+            for (uint32_t e = r->edge_base; e < r->edge_base + r->edge_count; ++e)
+                qkv.trace.edges[e].registered = registered;
             uint64_t epoch = ++qkv.trace.next_epoch;
             r->registered_epoch.store(epoch, std::memory_order_release);
             qkv.trace.published_epoch.store(epoch, std::memory_order_release);
         }
+    }
+    uint64_t normal_ready_depth(int resource) {
+        uint64_t count = ready_queues[resource].size();
+        if (resource < 2)
+            for (int side = 0; side < 2; ++side)
+                count += streaming_preference_queues[side][resource].size();
+        return count;
     }
     ChipReadyQueue &streaming_lane(ResourceShape shape, int lane) {
         int resource = static_cast<int>(shape);
@@ -664,16 +706,35 @@ struct SchedulerState {
         return lane == 0 ? ready_queues[resource] : streaming_preference_queues[lane - 1][resource];
     }
     bool push_streaming_ready(ChipTaskSlotState &slot) {
-        if (qkv.mode < 7 || qkv.mode > 9 || slot.payload->placement.scope || slot.task->target_aicpu_cluster >= 0 ||
+        if (qkv.mode < 7 || qkv.mode > 15 || slot.payload->placement.scope || slot.task->target_aicpu_cluster >= 0 ||
             slot.logical_block_num != 1 || slot.next_block_idx.load(std::memory_order_relaxed) != 0 ||
             slot.task_attrs.requires_sync_start() || slot.task_attrs.has_predicate() ||
             static_cast<int>(slot.active_mask.to_shape()) > 1)
             return false;
-        // No placement class passed paired calibration's significance threshold.
-        // Unknown locality remains neutral; there is no assumed same-side bonus.
         qkv.eligible.fetch_add(1, std::memory_order_relaxed);
-        // Publication remains in the original neutral lane and retains its
-        // original capacity/progress protocol. No second queue owns the task.
+        auto *record = qkv_record(slot);
+        if (!record) return false;
+        record->stream_eligible = true;
+        // A producer-side lane is an observation, not a calibrated same-side speed bonus.
+        int side = -1;
+        for (uint32_t i = 0; i < record->predecessor_count && i < 128; ++i) {
+            uint32_t index = record->predecessors[i];
+            if (!index || index > simpler::tmr::QKV_TRACE_TASKS) continue;
+            const auto &pred = qkv.trace.tasks[index - 1];
+            if (pred.blocks != 1 || pred.shape > 1) continue;
+            int where = pred.dispatch_side.load(std::memory_order_acquire);
+            if (where < 0 || where > 1) continue;
+            if (side < 0) side = where;
+            if (pred.shape == record->shape) {
+                side = where;
+                break;
+            }
+        }
+        record->predecessor_side = side;
+        if (side < 0) return false;
+        record->lane = side + 1;
+        if (streaming_lane(slot.active_mask.to_shape(), side + 1).push(&slot)) return true;
+        record->lane = 0;
         return false;
     }
     void qkv_trace_ready(ChipTaskSlotState &slot) {
@@ -685,15 +746,16 @@ struct SchedulerState {
             r->selected = slot.task->target_aicpu_cluster;
         }
     }
-    void qkv_trace_edge(ChipTaskSlotState &p, ChipTaskSlotState &c) {
+    void qkv_trace_edge(ChipTaskSlotState &p, ChipTaskSlotState &c, DepFlags flags) {
         if (qkv.trace.level != 2) return;
         if (qkv.trace.edge_count == simpler::tmr::QKV_TRACE_EDGES) {
             ++qkv.trace.dropped;
             return;
         }
         qkv.trace.edges[qkv.trace.edge_count++] = {
-            TaskId::to_uint64(p.task->task_id), TaskId::to_uint64(c.task->task_id)
+            TaskId::to_uint64(p.task->task_id), TaskId::to_uint64(c.task->task_id), 0, uint32_t(flags)
         };
+        if (auto *record = qkv_record(c)) ++record->edge_count;
     }
 
     // READY_CLAIMED already admits one publisher. A successful pending push
@@ -875,7 +937,7 @@ struct SchedulerState {
     // the per-shape ready_sync_queues[] (drained as Tier-0); everything else to
     // ready_queues[].
     void push_ready_routed(ChipTaskSlotState *slot_state) {
-        if (qkv.mode >= 7 && qkv.mode <= 9 && !try_claim_ready_once(*slot_state)) return;
+        if (qkv.mode >= 7 && qkv.mode <= 15 && !try_claim_ready_once(*slot_state)) return;
         qkv_trace_ready(*slot_state);
         qkv_trace_publish(*slot_state);
         stamp_ready_queue(*slot_state);
@@ -1539,6 +1601,15 @@ struct SchedulerState {
         // ACQ_REL on fanin_refcount already synchronizes with the orchestrator's
         // init release, making fanin_count visible — plain load suffices.
         int32_t new_refcount = slot_state.fanin_refcount.fetch_add(1, std::memory_order_acq_rel) + 1;
+        if (qkv.trace.level && qkv.mode >= 7 && producer && writer >= 0 && writer < 6) {
+            auto &events = qkv.stream.threads[writer];
+            if (events.edge_count < 8192)
+                events.edges[events.edge_count++] = {
+                    TaskId::to_uint64(producer->task->task_id), TaskId::to_uint64(slot_state.task->task_id),
+                    get_sys_cnt_aicpu()
+                };
+            else ++events.edge_dropped;
+        }
 
         if (new_refcount == slot_state.fanin_count) {
             return route_ready_once(slot_state, sink, producer, release_tick, writer);
@@ -1553,6 +1624,15 @@ struct SchedulerState {
         uint64_t release_tick = 0, int writer = simpler::tmr::PARTITION_THREADS - 1
     ) {
         int32_t new_refcount = slot_state.fanin_refcount.fetch_add(1, std::memory_order_acq_rel) + 1;
+        if (qkv.trace.level && qkv.mode >= 7 && producer && writer >= 0 && writer < 6) {
+            auto &events = qkv.stream.threads[writer];
+            if (events.edge_count < 8192)
+                events.edges[events.edge_count++] = {
+                    TaskId::to_uint64(producer->task->task_id), TaskId::to_uint64(slot_state.task->task_id),
+                    get_sys_cnt_aicpu()
+                };
+            else ++events.edge_dropped;
+        }
         atomic_count += 1;  // fanin_refcount.fetch_add
 
         if (new_refcount == slot_state.fanin_count) {

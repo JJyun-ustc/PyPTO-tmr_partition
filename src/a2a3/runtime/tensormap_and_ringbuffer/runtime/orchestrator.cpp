@@ -1322,7 +1322,7 @@ static TaskOutputTensors submit_task_common(
     sched->qkv_trace_create(cur_slot_state);
     if (sched->qkv.trace.level == 2)
         for_each_fanin_slot_state(payload, [&](ChipTaskSlotState *producer, DepFlags flags) {
-            if (dep_has_wait(flags)) sched->qkv_trace_edge(*producer, cur_slot_state);
+            if (dep_has_wait(flags)) sched->qkv_trace_edge(*producer, cur_slot_state, flags);
         });
     // === STEP 6: wire on the orchestrator side and publish readiness ===
     // Zero-fanin tasks and tasks whose claimed producers are already completed
