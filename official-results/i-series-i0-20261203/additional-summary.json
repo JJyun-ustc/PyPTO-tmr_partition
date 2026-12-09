@@ -1,0 +1,186 @@
+{
+  "pmu-memory": {
+    "samples": 128,
+    "event_type": 4,
+    "per_function_counters": {
+      "0": {
+        "pmu_total_cycles": {
+          "sum": 2390096,
+          "median": 30798.0
+        },
+        "ub_read_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "ub_write_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "l1_read_req": {
+          "sum": 131072,
+          "median": 2048.0
+        },
+        "l1_write_req": {
+          "sum": 131072,
+          "median": 2048.0
+        },
+        "l2_read_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "l2_write_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "main_read_req": {
+          "sum": 65888,
+          "median": 1028.0
+        },
+        "main_write_req": {
+          "sum": 32768,
+          "median": 512.0
+        }
+      },
+      "1": {
+        "pmu_total_cycles": {
+          "sum": 2096593,
+          "median": 34173.0
+        },
+        "ub_read_req": {
+          "sum": 262144,
+          "median": 4096.0
+        },
+        "ub_write_req": {
+          "sum": 327680,
+          "median": 5120.0
+        },
+        "l1_read_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "l1_write_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "l2_read_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "l2_write_req": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "main_read_req": {
+          "sum": 65984,
+          "median": 1032.0
+        },
+        "main_write_req": {
+          "sum": 32768,
+          "median": 512.0
+        }
+      }
+    },
+    "counter_units_not_converted_to_bytes": true
+  },
+  "pmu-l2": {
+    "samples": 128,
+    "event_type": 8,
+    "per_function_counters": {
+      "0": {
+        "pmu_total_cycles": {
+          "sum": 2245884,
+          "median": 31288.5
+        },
+        "write_cache_hit": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "write_cache_miss_allocate": {
+          "sum": 32768,
+          "median": 512.0
+        },
+        "r0_read_cache_hit": {
+          "sum": 78,
+          "median": 1.0
+        },
+        "r0_read_cache_miss_allocate": {
+          "sum": 131133,
+          "median": 2049.0
+        },
+        "r1_read_cache_hit": {
+          "sum": 68,
+          "median": 1.0
+        },
+        "r1_read_cache_miss_allocate": {
+          "sum": 131146,
+          "median": 2049.0
+        }
+      },
+      "1": {
+        "pmu_total_cycles": {
+          "sum": 1911261,
+          "median": 30225.0
+        },
+        "write_cache_hit": {
+          "sum": 0,
+          "median": 0.0
+        },
+        "write_cache_miss_allocate": {
+          "sum": 32768,
+          "median": 512.0
+        },
+        "r0_read_cache_hit": {
+          "sum": 170,
+          "median": 3.0
+        },
+        "r0_read_cache_miss_allocate": {
+          "sum": 131137,
+          "median": 2048.5
+        },
+        "r1_read_cache_hit": {
+          "sum": 147,
+          "median": 3.0
+        },
+        "r1_read_cache_miss_allocate": {
+          "sum": 131137,
+          "median": 2050.0
+        }
+      }
+    },
+    "counter_units_not_converted_to_bytes": true
+  },
+  "multiblock-mix": {
+    "tasks": 5,
+    "blocks": [
+      2,
+      8,
+      12,
+      24,
+      48
+    ],
+    "component_records": 282,
+    "dependency_edges": 4,
+    "golden_passed": true,
+    "kernel_windows_us_by_task": {
+      "2": 6.42,
+      "3": 6.4,
+      "4": 20.64,
+      "0": 2.16,
+      "1": 4.12
+    },
+    "sync_start_requested_in_frozen_source": false
+  },
+  "cooperative-paged-attention": {
+    "tasks": 1,
+    "blocks": [
+      24
+    ],
+    "component_records": 72,
+    "dependency_edges": 0,
+    "golden_passed": true,
+    "kernel_windows_us_by_task": {
+      "4294967296": 216.12
+    },
+    "sync_start_requested_in_frozen_source": false
+  }
+}

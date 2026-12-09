@@ -1,0 +1,51 @@
+{
+  "status": "protocol prototype and this experiment round complete; production compiler/calibration integration incomplete",
+  "baseline": "b830d6640f2ef31b4df3e5931051f7e0eb4a8f1f",
+  "branch": "i1-early-partial-20261207",
+  "worktree": "/data/i-series/i1-priority",
+  "clean_i0": "/data/i-series/i0-shared",
+  "physical_card": 6,
+  "logical_device": 0,
+  "chip": "Ascend910B2",
+  "launch_sync_start": false,
+  "early_api_default": false,
+  "early_test_opt_in": true,
+  "new_production_environment_gates": 0,
+  "new_production_feature_macros": 0,
+  "hint_bytes": 8,
+  "payload_size_increase_bytes": 0,
+  "descriptor_bytes": 40,
+  "slot_bytes": 64,
+  "prototype_deviations": [
+    "handwritten orchestration metadata, compiler pass incomplete",
+    "9 primitive entries/3 calibration sessions, not full exact-shape multi-load calibration",
+    "unmeasured block counts use fixed-reference wave approximation",
+    "communicating MIX tested only as no-hint protocol regression"
+  ],
+  "failures_retained": [
+    "fit-guard-diagnostic/mix_early_tail",
+    "failure-triage/fit-guard-repeat"
+  ],
+  "fixed_regression": "cached empty MIX bucket must requeue popped entry",
+  "correctness": {
+    "unit_mix": 72,
+    "unit_dispatch": 15,
+    "unit_early_completion": 9,
+    "random_selector_scenarios": 100000,
+    "final_diagnostic_cases": 10,
+    "upstream_cases": 2,
+    "extra_successor_span_red_green": true
+  },
+  "corrected_model_source": "/data/i-series/examples/i1_span_fixed",
+  "primary_original_hints_retained_as_control": true,
+  "formal_corrected_span": {
+    "independent_i1_sessions": 6,
+    "measured": 300,
+    "warmups": 60
+  },
+  "shortroot": {
+    "pilot_measured": 75,
+    "pilot_warmups": 30,
+    "extra_diagnostic": true
+  }
+}

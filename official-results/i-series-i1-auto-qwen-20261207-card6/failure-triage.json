@@ -1,0 +1,60 @@
+[
+  {
+    "stage": "preflight",
+    "path": "baseline/arch-precheck-initial.log",
+    "cause": "script hardcoded invisible physical card0",
+    "resolution": "new-worktree precheck derives visible physical card from npu-smi topology; uncached gate passed"
+  },
+  {
+    "stage": "python-import",
+    "path": "compile/qwen-native",
+    "cause": "cloudpickle not installed in new venv after no-deps wheel install",
+    "resolution": "install required runtime dependencies; compile/qwen-native-deps-fixed passed"
+  },
+  {
+    "stage": "capture-export",
+    "cause": "native wrapper looked under packaged PROJECT_ROOT rather than scene_test outputs root",
+    "resolution": "recovered native capture from original SDK outputs; old loaded.json left untouched; later wrapper corrected"
+  },
+  {
+    "stage": "hint-install",
+    "path": "compile/install-hint-wheel-forced.log",
+    "cause": "same-version wheel install skipped after dependencies accidentally installed native directURL wheel",
+    "resolution": "force reinstall hint wheel; three installed artifacts match new build, AICPU differs native; verified before all B device cases"
+  },
+  {
+    "stage": "compiler-syntax",
+    "path": "compile/priority-pass-syntax.log",
+    "cause": "DataType is a class, not an integer enum",
+    "resolution": "use DataType.ToString; corrected syntax check passed before full compiler validation"
+  },
+  {
+    "stage": "compiler-python-import",
+    "cause": "torch --no-deps missing typing_extensions",
+    "resolution": "installed dependency in new compiler venv; torch2.5.1 import verified"
+  },
+  {
+    "stage": "compiler-tests",
+    "path": "compile/compiler-tests-first.log",
+    "cause": "new tests used pl.submit with core_num instead of pl.spmd_submit, and reused underscore for INDEX and TASK_ID",
+    "resolution": "correct real frontend syntax; second run85 passed; final module21 passed including two added pipeline cases"
+  },
+  {
+    "stage": "qwen-metadata-audit",
+    "path": "compile/qwen-metadata-audit.log",
+    "cause": "PTO_ISA_ROOT unset; upstream treated relative include as a model-relative extern include",
+    "resolution": "set existing PTO_ISA_ROOT to new runtime managed checkout; qwen-metadata-audit-pto-path succeeded"
+  },
+  {
+    "stage": "protected-verification",
+    "path": "protected-directory-verification-unfiltered.json",
+    "cause": "comparison accidentally counted directory symlinks that initial regular-file manifest omitted",
+    "resolution": "use same regular-file filter;11243 files match with zero additions/removals/changes"
+  },
+  {
+    "stage": "driver-lint",
+    "path": "compile/final-ruff-drivers.log",
+    "cause": "experiment helper formatting and independent baseline ROOT duplicated configuration",
+    "resolution": "format helpers, share baseline analyzer ROOT with controller, reparse all measured cases and verify37 hashes; final ruff passes"
+  }
+]

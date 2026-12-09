@@ -1,0 +1,34 @@
+{
+  "cohort": "separate correction validation; never pooled with primary old-span matrix",
+  "cycles": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "rounds": 12,
+  "warmups": 2,
+  "workloads": [
+    "bridge"
+  ],
+  "native": [],
+  "i1": [
+    "fifo",
+    "overlap",
+    "original",
+    "priority",
+    "tail"
+  ],
+  "original": "strategy4: identical original unexpanded-span hints",
+  "priority": "strategy2: scale actual downstream block waves before quantization",
+  "tail": "strategy3: corrected tail-only",
+  "model": "same primitive ranges and q=20.48us; no tuning to measured speeds",
+  "runtime": "unchanged frozen runtime, external corrected orchestration hint producer",
+  "seed": "8765+cycle",
+  "order": "randomize five i1 variants within each of six independent processes",
+  "admission": "full numerical golden per invocation, final diagnostic claim-range validation; stop on failure",
+  "reference": "same-session i1 original-span priority and FIFO; primary matrix already quantifies native baseline",
+  "revision_before_execution": "No new native sessions: isolate metadata correction within identical runtime/build/process, preserve independent-session uncertainty, avoid redundant native reloads."
+}

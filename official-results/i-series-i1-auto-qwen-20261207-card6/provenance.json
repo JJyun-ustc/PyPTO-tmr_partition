@@ -1,0 +1,30 @@
+{
+  "task": "i1-auto-qwen",
+  "date": "2026-12-07",
+  "runtime_base": "b830d6640f2ef31b4df3e5931051f7e0eb4a8f1f",
+  "compiler_base": "1a4dad161ff8b1baf911e09011c9377b0f9ea46c",
+  "runtime_worktree": "/data/i-series/i1-auto-runtime",
+  "compiler_worktree": "/data/i-series/i1-auto-compiler",
+  "physical_card": 6,
+  "logical_device": 0,
+  "unlocked": true,
+  "task_submit_available": false,
+  "scope": "i1 only; no observer or feedback",
+  "checkpoint_A": "PASS: native build, 37 compute hashes, full golden, 20-round timing, full task/component/dep DFX checks; no lost records",
+  "finalized_client_date": "2026-12-08",
+  "checkpoints": {
+    "A": "PASS: native build, 37 compute hashes, full golden, 20-round timing, full task/component/dep DFX checks; no lost records",
+    "B": "PASS: 96 CPU cases + 100000 selector safety checks, MIX DFX, Qwen full golden and rounds20; all37 compute hashes equal native",
+    "C": "LIMITED PROTOTYPE VERIFIED: fresh build; 85 targeted +176 related regressions; 2 added default-pipeline integrations passed; 2 automatic hints compile as C++17. Full Qwen audit closed=0: 49 sites,9 loops,5 AUTO sites,36 unresolved edges; full workload objective unfinished",
+    "D": "RAW COLLECTION VERIFIED; MODEL NOT FROZEN: 3 level1 sessions,10604 compute tasks/19208 components each,all37 hashes match.36 provisional tensor groups; missing scalar/content guards",
+    "E": "NOT RUN under requested stop conditions: incomplete proof and no strict interval signal in provisional offline model. No Route B injection/Route A board validation; no paired/bootstrap or hint-on net benefit claim",
+    "F": "COMPLETE: bilingual results/reproduction, raw evidence, source patches, protected-file verification and fingerprint manifests retained"
+  },
+  "runtime_branch": "i1-auto-runtime-20261207",
+  "compiler_branch": "i1-auto-compiler-20261207",
+  "compiler_runtime_original_gitlink": "459ce7c2f1951d654367ebdd613dd4a19c8b6dce",
+  "route_A_runtime_pin_aligned": false,
+  "pypto_lib_for_audit": "45be52c113abbb2f255e1fcdec2e5fd154cfb196",
+  "full_objective_achieved": false,
+  "stop_reason": "Current proof engine cannot certify complete Qwen chains; provisional whole-tail intervals show no strict separation. This is not proof that all Qwen hint models have no benefit."
+}

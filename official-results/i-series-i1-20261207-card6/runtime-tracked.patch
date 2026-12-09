@@ -1,0 +1,306 @@
+diff --git a/docs/investigations/README.md b/docs/investigations/README.md
+index 7f2919ee..6aac67b2 100644
+--- a/docs/investigations/README.md
++++ b/docs/investigations/README.md
+@@ -202,3 +202,7 @@ Newest first.
+ 
+ - [A5 Host-initialized Binding lane fields](../zh-cn/design/a5-hbg-graph-task/rejected-optimizations.md#host-static-binding-fields) — +0.568% twelve-case AICore L0; withdrawn after receive-to-execution cost shifting was identified.
+ - [Host-completed DONE notifications](../zh-cn/design/a5-hbg-graph-task/rejected-optimizations.md#host-completed-done-notifications): removing a notification can move remaining readers from SRAM to GM.
++
++## 2026-12 experiment addendum
++
++- [Static local priority on non-sync-start Shared](2026-12-static-priority-on-non-sync-shared.md) — early/partial/PENDING adaptation validated; default adoption deferred pending model/calibration integration.
+diff --git a/src/a2a3/runtime/tensormap_and_ringbuffer/orchestration/arg_with_deps.h b/src/a2a3/runtime/tensormap_and_ringbuffer/orchestration/arg_with_deps.h
+index c75209ec..d110ba66 100644
+--- a/src/a2a3/runtime/tensormap_and_ringbuffer/orchestration/arg_with_deps.h
++++ b/src/a2a3/runtime/tensormap_and_ringbuffer/orchestration/arg_with_deps.h
+@@ -56,6 +56,7 @@ public:
+     using CoreTaskArgs::add_scalars_i32;
+     using CoreTaskArgs::allow_early_resolve;  // early-dispatch hint (getter)
+     using CoreTaskArgs::copy_scalars_from;
++    using CoreTaskArgs::priority_hint;
+     using CoreTaskArgs::set_allow_early_resolve;  // early-dispatch hint (setter)
+     using CoreTaskArgs::set_task_timing_slot;     // selective task-timing slot (setter)
+     using CoreTaskArgs::task_timing_slot;         // selective task-timing slot (getter)
+diff --git a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/runtime_types.h b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/runtime_types.h
+index 6ee4c8f3..559705fa 100644
+--- a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/runtime_types.h
++++ b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/runtime_types.h
+@@ -352,6 +352,7 @@ struct TaskPayload {
+     // between the early-dispatch block and the 64B-aligned predicate, so the
+     // payload layout is unchanged.
+     int32_t fanin_wait_count{0};
++    CoreTaskPriorityHint priority_hint{};
+     // The count dispatch_fanin must hit for this task to be an early-dispatch
+     // candidate. Only producers linked onto a fanout_head ever bump
+     // dispatch_fanin, so it can reach at most fanin_wait_count: a nonzero
+@@ -413,6 +414,7 @@ struct TaskPayload {
+      */
+     void
+     init(const CoreTaskArgs &args, TaskOutputTensors &result, TaskAllocResult &alloc_result, OutputLayout &layout) {
++        priority_hint = args.priority_hint;
+         tensor_count = args.tensor_count();
+         scalar_count = args.scalar_count();
+ 
+@@ -450,6 +452,7 @@ struct TaskPayload {
+ };
+ 
+ // TaskPayload layout verification (offsetof requires complete type).
++static_assert(offsetof(TaskPayload, priority_hint) == 568, "priority hint occupies the explicit metadata tail");
+ static_assert(offsetof(TaskPayload, fanin_spill_pool) == 16, "spill pool pointer layout drift");
+ static_assert(offsetof(TaskPayload, fanin_inline_edges) == 24, "inline fanin array must follow spill metadata");
+ static_assert(
+diff --git a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/scheduler/scheduler_dispatch.cpp b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/scheduler/scheduler_dispatch.cpp
+index 48fbb973..4ba51621 100644
+--- a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/scheduler/scheduler_dispatch.cpp
++++ b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/scheduler/scheduler_dispatch.cpp
+@@ -74,6 +74,46 @@ const char *SchedulerContext::shape_name(ResourceShape shape) {
+     return "UNKNOWN";
+ }
+ 
++namespace {
++int prioritize_captured_batch(
++    CapturedReadySlot *batch, TaskId *ids, int got, int capacity, bool early, bool pending, bool record,
++    int reference_parallelism
++) {
++    if (got < 2 || capacity <= 0 || batch[0].is_null()) return 0;
++    if (ids != nullptr && batch[0].ptr()->task->task_id != ids[0]) return 0;
++    if (!batch[0].ptr()->payload->priority_hint.valid()) return 0;
++    CorePriorityCandidate candidates[8];
++    const int limit = got < 8 ? got : 8;
++    for (int i = 0; i < limit; ++i) {
++        auto &v = candidates[i];
++        if (batch[i].is_null()) continue;
++        auto *slot = batch[i].ptr();
++        if (ids != nullptr && slot->task->task_id != ids[i]) continue;
++        if (slot->task_attrs.requires_sync_start()) continue;
++        if (early && slot->payload->early_dispatch_state.load(std::memory_order_acquire) != EARLY_DISPATCH_STAGING)
++            continue;
++        v.hint = slot->payload->priority_hint;
++        v.ordinal = slot->task->task_id.local_id();
++        v.ring = slot->task->task_id.ring();
++        v.lanes = slot->active_mask.raw();
++        const int next = slot->next_block_idx.load(std::memory_order_relaxed);
++        v.remaining = slot->logical_block_num - next;
++        v.current = true;
++    }
++    const int chosen = select_core_priority(candidates, limit, capacity, early, reference_parallelism);
++    if (chosen == 0) return 0;
++    if (record) {
++        LOG_INFO(
++            "[I1_SELECT] path=%s phase=%s head=0x%" PRIx64 " chosen=0x%" PRIx64 " index=%d remaining=%d capacity=%d",
++            early ? "early" : "ready", pending ? "pending" : "idle", TaskId::to_uint64(batch[0].ptr()->task->task_id),
++            TaskId::to_uint64(batch[chosen].ptr()->task->task_id), chosen, candidates[chosen].remaining, capacity
++        );
++    }
++    promote_core_priority_entry(batch, ids, chosen);
++    return chosen;
++}
++}  // namespace
++
+ bool SchedulerContext::has_idle_in_other_threads(int32_t self_thread_idx, ResourceShape shape) const {
+     // Cross-thread read of peer trackers without explicit synchronization. The
+     // backing `core_states_` is a naturally aligned uint64_t; aarch64 guarantees
+@@ -377,6 +417,30 @@ void SchedulerContext::dispatch_shape(
+             }
+         }
+ 
++        CoreTracker::BitStates first_mix_bucket;
++        bool first_mix_bucket_valid = false;
++        if (!any_sync_start && is_mix) {
++            const LaneMask lanes = batch[0].ptr()->active_mask;
++            const auto wanted = is_pending ? CoreTracker::MixPlacement::PENDING : CoreTracker::MixPlacement::RUNNING;
++            auto candidates = cores;
++            while (candidates.has_value()) {
++                const int offset = candidates.pop_first();
++                if (tracker.classify_mix_cluster(offset, lanes) == wanted)
++                    first_mix_bucket |= CoreTracker::BitStates::bit(offset);
++            }
++            first_mix_bucket_valid = true;
++        }
++        if (!any_sync_start) {
++            bool record_priority = false;
++#if SIMPLER_DFX
++            record_priority = chip_swimlane_level_ >= ChipSwimlaneLevel::SCHED_PHASES;
++#endif
++            prioritize_captured_batch(
++                batch, nullptr, got, is_mix ? first_mix_bucket.count() : cores.count(), false, is_pending,
++                record_priority, shape == ResourceShape::AIV ? aiv_count_ : aic_count_
++            );
++        }
++
+         // handles[] is sized for the MIX worst case: total claims across the
+         // pop bounded by `cores.count() ≤ MAX_CLUSTERS`, and each block
+         // contributes ≤ 3 subtasks for MIX.
+@@ -428,7 +492,9 @@ void SchedulerContext::dispatch_shape(
+             }
+             CoreTracker::BitStates selected_mix_clusters;
+ 
+-            if (is_mix) {
++            if (is_mix && bi == 0 && first_mix_bucket_valid) {
++                selected_mix_clusters = first_mix_bucket;
++            } else if (is_mix) {
+                 auto candidates = cores;
+                 LaneMask lanes = slot_state->active_mask;
+                 auto wanted = is_pending ? CoreTracker::MixPlacement::PENDING : CoreTracker::MixPlacement::RUNNING;
+@@ -438,15 +504,13 @@ void SchedulerContext::dispatch_shape(
+                         selected_mix_clusters |= CoreTracker::BitStates::bit(cluster_offset);
+                     }
+                 }
+-                if (!selected_mix_clusters.has_value()) {
+-                    if (!requeue_ready_tasks(
+-                            thread_idx, disp_queues[static_cast<int32_t>(shape)], &batch[bi], 1, shape
+-                        )) {
+-                        stop_dispatch = true;
+-                        return;
+-                    }
+-                    continue;
++            }
++            if (is_mix && !selected_mix_clusters.has_value()) {
++                if (!requeue_ready_tasks(thread_idx, disp_queues[static_cast<int32_t>(shape)], &batch[bi], 1, shape)) {
++                    stop_dispatch = true;
++                    return;
+                 }
++                continue;
+             }
+ 
+             // (Early-dispatch pre-staged tasks never reach this ready-pop: they are
+@@ -523,6 +587,15 @@ void SchedulerContext::dispatch_shape(
+             int32_t start = 0;
+             int32_t claim = slot_state->claim_block_range(slot_state->logical_block_num, available, start);
+             if (claim == 0) continue;
++#if SIMPLER_DFX
++            if (chip_swimlane_level_ >= ChipSwimlaneLevel::SCHED_PHASES) {
++                LOG_INFO(
++                    "[I1_CLAIM] path=ready phase=%s task=0x%" PRIx64 " start=%d count=%d total=%d",
++                    is_pending ? "pending" : "idle", TaskId::to_uint64(slot_state->task->task_id), start, claim,
++                    slot_state->logical_block_num
++                );
++            }
++#endif
+             dispatched_any = true;
+             try_pushed = true;
+ 
+@@ -780,6 +853,28 @@ int32_t SchedulerContext::early_dispatch_shape(
+     // unprocessed remainder is pushed back for peers (mirrors normal's captured batch requeue of
+     // the unconsumed tail).
+     int got = sched_->early_dispatch_queues[s].pop_shaped_batch(batch, task_id_snapshots, cores.count(), shape);
++    CoreTracker::BitStates first_mix_bucket;
++    bool first_mix_bucket_valid = false;
++    if (is_mix && got > 0 && batch[0].ptr()->task->task_id == task_id_snapshots[0] &&
++        batch[0].ptr()->payload->early_dispatch_state.load(std::memory_order_acquire) == EARLY_DISPATCH_STAGING) {
++        const LaneMask lanes = batch[0].ptr()->active_mask;
++        const auto wanted = is_idle ? CoreTracker::MixPlacement::RUNNING : CoreTracker::MixPlacement::PENDING;
++        auto candidates = cores;
++        while (candidates.has_value()) {
++            const int offset = candidates.pop_first();
++            if (tracker.classify_mix_cluster(offset, lanes) == wanted)
++                first_mix_bucket |= CoreTracker::BitStates::bit(offset);
++        }
++        first_mix_bucket_valid = true;
++    }
++    bool record_priority = false;
++#if SIMPLER_DFX
++    record_priority = chip_swimlane_level_ >= ChipSwimlaneLevel::SCHED_PHASES;
++#endif
++    prioritize_captured_batch(
++        batch, task_id_snapshots, got, is_mix ? first_mix_bucket.count() : cores.count(), true, !is_idle,
++        record_priority, shape == ResourceShape::AIV ? aiv_count_ : aic_count_
++    );
+     for (int bi = 0; bi < got; bi++) {
+         ChipTaskSlotState *c = batch[bi].ptr();
+         if (c->task->task_id != task_id_snapshots[bi]) continue;
+@@ -793,7 +888,9 @@ int32_t SchedulerContext::early_dispatch_shape(
+         // a MIX whose unused AIV is busy is not stranded. For AIC/AIV it is just the
+         // phase's dispatchable cores.
+         CoreTracker::BitStates bucket;
+-        if (is_mix) {
++        if (is_mix && bi == 0 && first_mix_bucket_valid) {
++            bucket = first_mix_bucket;
++        } else if (is_mix) {
+             auto wanted = is_idle ? CoreTracker::MixPlacement::RUNNING : CoreTracker::MixPlacement::PENDING;
+             LaneMask lanes = c->active_mask;
+             CoreTracker::BitStates candidates = tracker.get_cluster_offset_states();
+@@ -824,6 +921,14 @@ int32_t SchedulerContext::early_dispatch_shape(
+         int32_t start = 0;
+         int32_t claim = c->claim_block_range(c->logical_block_num, freecores, start);
+         if (claim == 0) continue;  // nothing left to claim -> drop (no re-push)
++#if SIMPLER_DFX
++        if (chip_swimlane_level_ >= ChipSwimlaneLevel::SCHED_PHASES) {
++            LOG_INFO(
++                "[I1_CLAIM] path=early phase=%s task=0x%" PRIx64 " start=%d count=%d total=%d",
++                is_idle ? "idle" : "pending", TaskId::to_uint64(c->task->task_id), start, claim, c->logical_block_num
++            );
++        }
++#endif
+         // Re-push for concurrent peers BEFORE the expensive staging.
+         if (start + claim < c->logical_block_num) {
+             if (!sched_->early_dispatch_queues[s].push_shaped(batch[bi], shape, task_id_snapshots[bi]))
+@@ -1311,9 +1416,8 @@ int32_t SchedulerContext::resolve_and_dispatch(Runtime *runtime, int32_t thread_
+                 if (deferred_release_count >= DEFERRED_RELEASE_CAP) {
+                     while (deferred_release_count > 0) {
+ #if SIMPLER_SCHED_PROFILING
+-                        (void)sched_->on_task_release(
+-                            *deferred_release_slot_states[--deferred_release_count], thread_idx
+-                        );
++                        (void
++                        )sched_->on_task_release(*deferred_release_slot_states[--deferred_release_count], thread_idx);
+ #else
+                         sched_->on_task_release(*deferred_release_slot_states[--deferred_release_count]);
+ #endif
+diff --git a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/types.h b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/types.h
+index e45f105d..122ba6db 100644
+--- a/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/types.h
++++ b/src/a2a3/runtime/tensormap_and_ringbuffer/runtime/types.h
+@@ -40,6 +40,7 @@
+ #include "data_type.h"
+ #include "profiling_config.h"
+ #include "submit_types.h"
++#include "task_priority_hint.h"
+ #include "task_args.h"
+ #include "tensor.h"
+ #include "tensor_create_info.h"                   // runtime-only TensorCreateInfo + materialization helpers
+@@ -282,6 +283,7 @@ struct Arg : TaskArgsTpl<TensorRef, uint64_t, MaxT, MaxS, TensorArgType> {
+     bool has_error{false};
+     const char *error_msg{nullptr};
+     LaunchSpec launch_spec;  // SPMD launch parameters (block_num, etc.)
++    CoreTaskPriorityHint priority_hint{};
+ 
+     // Early-dispatch hint (codegen-author set, off by default). When
+     // true, the scheduler may stage this task on an idle core before its producer
+@@ -325,6 +327,7 @@ struct Arg : TaskArgsTpl<TensorRef, uint64_t, MaxT, MaxS, TensorArgType> {
+         explicit_dep_count_ = 0;
+         explicit_dep_kinds_ = nullptr;
+         allow_early_resolve_ = false;
++        priority_hint = CoreTaskPriorityHint{};
+         predicate_ = CoreTaskPredicate{};
+         task_timing_slot_ = TASK_TIMING_SLOT_NONE;
+     }
+diff --git a/tests/ut/cpp/common/tensormap_and_ringbuffer/test_mix_admission.cpp b/tests/ut/cpp/common/tensormap_and_ringbuffer/test_mix_admission.cpp
+index d9f1ece5..d1aac624 100644
+--- a/tests/ut/cpp/common/tensormap_and_ringbuffer/test_mix_admission.cpp
++++ b/tests/ut/cpp/common/tensormap_and_ringbuffer/test_mix_admission.cpp
+@@ -185,6 +185,23 @@ protected:
+     }
+ };
+ 
++TEST_P(MixAdmission, UnplaceableTaskRemainsQueuedWithoutClaimingBlocks) {
++    const auto [clusters, mask, pending] = GetParam();
++    (void)clusters;
++    (void)mask;
++    ASSERT_TRUE(
++        MixAdmissionTestPeer::push_normal(scheduler->ready_queues[static_cast<int>(ResourceShape::MIX)], &slot, 0)
++    );
++    bool drain = false, progress = false, pushed = false;
++    const auto incompatible = pending ? CoreTracker::DispatchPhase::IDLE : CoreTracker::DispatchPhase::PENDING;
++    MixAdmissionTestPeer::dispatch(*context, incompatible, drain, progress, pushed, 0);
++    EXPECT_EQ(slot.next_block_idx.load(), 0);
++    EXPECT_EQ(scheduler->ready_queues[static_cast<int>(ResourceShape::MIX)].size(), 1);
++    EXPECT_FALSE(progress);
++    EXPECT_FALSE(pushed);
++    EXPECT_FALSE(drain);
++}
++
+ TEST_P(MixAdmission, NormalSelectsEveryOwnedCluster) {
+     ASSERT_TRUE(
+         MixAdmissionTestPeer::push_normal(scheduler->ready_queues[static_cast<int>(ResourceShape::MIX)], &slot, 0)

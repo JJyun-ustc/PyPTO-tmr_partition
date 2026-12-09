@@ -1,0 +1,107 @@
+{
+  "series": "i1",
+  "base": "b830d6640f2ef31b4df3e5931051f7e0eb4a8f1f",
+  "physical_card": 6,
+  "logical_device": 0,
+  "date": "2026-12-07",
+  "task_submit": false,
+  "unlocked": true,
+  "scope": "Adapt metadata priority to ready/early-dispatch and partial block claims; correctness and paired experiments",
+  "policy": "Never move claimed blocks or change dependency/doorbell/retirement protocols. Re-evaluate only unclaimed work before native CAS; early promotions require no larger calibrated predecessor delay. No new env/macro gates.",
+  "tasks": [
+    {
+      "id": "protocol-adaptation",
+      "status": "complete and verified"
+    },
+    {
+      "id": "primary-6-pairs",
+      "status": "complete: 1500 measured + 300 warmup"
+    },
+    {
+      "id": "successor-span-correction",
+      "status": "complete: red/green + 2 diagnostics + 6 sessions / 300 measured"
+    },
+    {
+      "id": "shortroot-sensitivity",
+      "status": "complete: 75 measured pilot + 1 diagnostic; no broad performance claim"
+    },
+    {
+      "id": "full-compiler-and-exact-calibration",
+      "status": "not implemented; outside this prototype completion claim"
+    },
+    {
+      "id": "report-and-package",
+      "status": "complete: bilingual reports, reproducible source/results package and checksums"
+    }
+  ],
+  "status": "complete",
+  "diagnostic_initial": {
+    "passed_cases": 8,
+    "actual_early_promotion": true,
+    "actual_partial_promotion": true,
+    "range_conservation": true
+  },
+  "failure": {
+    "case": "mix_early_tail",
+    "variant": "fit-cache refinement",
+    "device_class": "S3 ready-but-all-idle; completed1/13",
+    "source_finding": "cached empty first MIX bucket bypasses empty-bucket requeue check, so a popped candidate can be dropped on a zero claim",
+    "scope": "own regression: native passed, isolated defective repeat failed, 24 CPU cases red; fixed 72-case suite green",
+    "performance_admitted": false,
+    "fixed": true
+  },
+  "diagnostic_fixed": {
+    "passed_cases": 7,
+    "all_ranges_conserved": true,
+    "all_output_goldens_passed": true,
+    "all_dep_orders_passed": true,
+    "actual_early_and_partial_and_pending_promotions": true
+  },
+  "unit": {
+    "mix_admission": 72,
+    "dispatch_diagnostics": 15,
+    "early_completion": 9,
+    "selector_random_scenarios": 100000
+  },
+  "upstream": {
+    "multiblock_mix": true,
+    "tpushtpop_attention": true,
+    "non_sync_start": true
+  },
+  "performance_pilot": {
+    "all_arms_passed": true,
+    "model_parameters_unchanged": true,
+    "signal": "no universal net gain; formal paired verification required"
+  },
+  "primary_formal": {
+    "paired_cycles": 6,
+    "measured_invocations": 1500,
+    "warmups": 300,
+    "all_goldens_passed": true
+  },
+  "metadata_bug": {
+    "scope": "manual bridge successor tail used C24 span for C192",
+    "fix": "expand actual successor waves in offline units before quantization",
+    "unit_red_green": true,
+    "runtime_changed": false,
+    "separate_cohort": true
+  },
+  "formal_corrected_span": {
+    "independent_sessions": 6,
+    "measured_invocations": 300,
+    "warmups": 60,
+    "all_goldens_passed": true,
+    "full_R_vs_original_pct": -3.26,
+    "full_R_vs_i1_fifo_pct": -0.08,
+    "no_universal_net_gain_claim": true
+  },
+  "shortroot": {
+    "pilot_sessions": 2,
+    "retained_measurements": 75,
+    "warmups": 30,
+    "full_golden_passed": true,
+    "extra_diagnostic_passed": true,
+    "actual_early_partial_pending": true
+  },
+  "production_admission": "deferred; no universal net benefit, compiler/exact-calibration integration incomplete"
+}

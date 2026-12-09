@@ -1,0 +1,3244 @@
+{
+  "sessions": [
+    {
+      "session": 1,
+      "compute_tasks": 10604,
+      "components": 19208,
+      "hashes_match_native": true,
+      "component_counts_match": true,
+      "percore_nonoverlap": true,
+      "diagnostic_timing": {
+        "pid": "33088",
+        "inv": 1,
+        "device_wall_us": 37264.78,
+        "effective_us": 35843.859,
+        "host_wall_us": 214062.27,
+        "orch_us": 9492.34,
+        "sched_us": 35702.4
+      }
+    },
+    {
+      "session": 2,
+      "compute_tasks": 10604,
+      "components": 19208,
+      "hashes_match_native": true,
+      "component_counts_match": true,
+      "percore_nonoverlap": true,
+      "diagnostic_timing": {
+        "pid": "33335",
+        "inv": 1,
+        "device_wall_us": 37215.72,
+        "effective_us": 35712.2,
+        "host_wall_us": 220809.14,
+        "orch_us": 9430.46,
+        "sched_us": 35561.2
+      }
+    },
+    {
+      "session": 3,
+      "compute_tasks": 10604,
+      "components": 19208,
+      "hashes_match_native": true,
+      "component_counts_match": true,
+      "percore_nonoverlap": true,
+      "diagnostic_timing": {
+        "pid": "33930",
+        "inv": 1,
+        "device_wall_us": 37141.42,
+        "effective_us": 35660.98,
+        "host_wall_us": 214880.0,
+        "orch_us": 9453.34,
+        "sched_us": 35524.22
+      }
+    }
+  ],
+  "quantum_start_us": 20.48,
+  "provisional_tensor_signature_groups": 36,
+  "groups": {
+    "126b87372c5171b83c4260c94b2f6a03e4869891e085b72f53835ec645a7d824": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          0,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "INT32",
+            "shape": [
+              16
+            ],
+            "strides": [
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "OUTPUT_EXISTING",
+            "dtype": "UINT8",
+            "shape": [
+              27840
+            ],
+            "strides": [
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 1,
+      "joint_span": {
+        "L_us": 30.96,
+        "M_us": 31.96,
+        "U_us": 32.12,
+        "session_medians_us": [
+          32.12,
+          30.96,
+          31.96
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      },
+      "block": {
+        "L_us": 30.96,
+        "M_us": 31.96,
+        "U_us": 32.12,
+        "session_medians_us": [
+          32.12,
+          30.96,
+          31.96
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "27fe86a8c2d3ba99bbf6e57ac5c90b72a9e39389051ab296f0cc4ee6d8c1b033": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          1,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "OUTPUT_EXISTING",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 1,
+      "joint_span": {
+        "L_us": 13.7,
+        "M_us": 14.26,
+        "U_us": 15.26,
+        "session_medians_us": [
+          13.7,
+          14.26,
+          15.26
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      },
+      "block": {
+        "L_us": 13.7,
+        "M_us": 14.26,
+        "U_us": 15.26,
+        "session_medians_us": [
+          13.7,
+          14.26,
+          15.26
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "5007ae3a1f2e4f914244821207692a87e67069fb109b28feb6c8d310204e913d": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          2,
+          -1
+        ],
+        "block_num": 5,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "OUTPUT_EXISTING",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 1,
+      "joint_span": {
+        "L_us": 4.62,
+        "M_us": 4.96,
+        "U_us": 4.98,
+        "session_medians_us": [
+          4.98,
+          4.96,
+          4.62
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      },
+      "block": {
+        "L_us": 2.3320000000000003,
+        "M_us": 2.94,
+        "U_us": 3.5,
+        "session_medians_us": [
+          3.0,
+          2.82,
+          3.26
+        ],
+        "samples_per_session": [
+          5,
+          5,
+          5
+        ]
+      }
+    },
+    "1ef14b28af89759d2ef02c2a5f5f9c60738f315f882d15e7dfc0e607e8b5e26b": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          3,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 0.04,
+        "M_us": 0.27,
+        "U_us": 0.502,
+        "session_medians_us": [
+          0.22999999999999998,
+          0.22,
+          0.3
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 0.04,
+        "M_us": 0.27,
+        "U_us": 0.502,
+        "session_medians_us": [
+          0.22999999999999998,
+          0.22,
+          0.3
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "85d97b7e7b045971438f681a2b662cf119cbb4facf19617b2bf1fee5db26e750": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          4,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1
+            ],
+            "strides": [
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 6.524,
+        "M_us": 7.17,
+        "U_us": 8.145999999999999,
+        "session_medians_us": [
+          7.24,
+          7.140000000000001,
+          7.1899999999999995
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 6.524,
+        "M_us": 7.17,
+        "U_us": 8.145999999999999,
+        "session_medians_us": [
+          7.24,
+          7.140000000000001,
+          7.1899999999999995
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "53b7f8aa164c932d0fe9bc487021e2a4efc3b98a6b57655b6812716deb4b41e1": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          5,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 3.676,
+        "M_us": 4.02,
+        "U_us": 4.608,
+        "session_medians_us": [
+          4.07,
+          4.02,
+          3.98
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 3.676,
+        "M_us": 4.02,
+        "U_us": 4.608,
+        "session_medians_us": [
+          4.07,
+          4.02,
+          3.98
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "0ccf99efa03a12fda74efde42319365bf60df72db2900e589704eef37b0501bd": {
+      "signature": {
+        "kernel_ids": [
+          6,
+          -1,
+          -1
+        ],
+        "block_num": 50,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 66.884,
+        "M_us": 70.97,
+        "U_us": 74.354,
+        "session_medians_us": [
+          70.78,
+          71.07,
+          71.11
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 21.54,
+        "M_us": 23.58,
+        "U_us": 26.122000000000003,
+        "session_medians_us": [
+          23.54,
+          23.66,
+          23.58
+        ],
+        "samples_per_session": [
+          2000,
+          2000,
+          2000
+        ]
+      }
+    },
+    "59fb2fb6835d33b8cb5c4cdff498e4372765a3e2ef2f125270e4efd1014edaae": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          7,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 2.258,
+        "M_us": 2.59,
+        "U_us": 3.282,
+        "session_medians_us": [
+          2.58,
+          2.58,
+          2.6
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 2.258,
+        "M_us": 2.59,
+        "U_us": 3.282,
+        "session_medians_us": [
+          2.58,
+          2.58,
+          2.6
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "1de266daba90a26bfaf6c9910dba23ea407401b38138e3413ef62db8545e9ae8": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          8,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 23.836,
+        "M_us": 24.4,
+        "U_us": 25.316000000000003,
+        "session_medians_us": [
+          24.53,
+          24.41,
+          24.369999999999997
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 23.836,
+        "M_us": 24.4,
+        "U_us": 25.316000000000003,
+        "session_medians_us": [
+          24.53,
+          24.41,
+          24.369999999999997
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "137fd2b3887292850ca72a5cfcdb2990ce6d77419ce0cedc738cc86f07293164": {
+      "signature": {
+        "kernel_ids": [
+          9,
+          -1,
+          -1
+        ],
+        "block_num": 10,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 24.01,
+        "M_us": 25.5,
+        "U_us": 27.150000000000002,
+        "session_medians_us": [
+          25.58,
+          25.36,
+          25.68
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 20.26,
+        "M_us": 21.16,
+        "U_us": 22.502,
+        "session_medians_us": [
+          21.2,
+          21.15,
+          21.16
+        ],
+        "samples_per_session": [
+          400,
+          400,
+          400
+        ]
+      }
+    },
+    "7b59e8008bd1e32160684f60e9822db0687018b704ab16e53d144f07cb10412c": {
+      "signature": {
+        "kernel_ids": [
+          10,
+          -1,
+          -1
+        ],
+        "block_num": 10,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 23.52,
+        "M_us": 25.18,
+        "U_us": 27.526,
+        "session_medians_us": [
+          25.22,
+          25.28,
+          25.08
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 19.8,
+        "M_us": 20.6,
+        "U_us": 21.962,
+        "session_medians_us": [
+          20.58,
+          20.6,
+          20.64
+        ],
+        "samples_per_session": [
+          400,
+          400,
+          400
+        ]
+      }
+    },
+    "a700c93dc95120f9ff144dd2362728d84d68674536e6917741c7a3555322f687": {
+      "signature": {
+        "kernel_ids": [
+          11,
+          12,
+          12
+        ],
+        "block_num": 24,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              40,
+              128
+            ],
+            "strides": [
+              5120,
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              40,
+              128
+            ],
+            "strides": [
+              5120,
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              28180480,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              28180480,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "INT32",
+            "shape": [
+              688
+            ],
+            "strides": [
+              1
+            ]
+          },
+          {
+            "idx": 5,
+            "type": "INOUT",
+            "dtype": "UINT8",
+            "shape": [
+              66132544
+            ],
+            "strides": [
+              1
+            ]
+          },
+          {
+            "idx": 6,
+            "type": "INOUT",
+            "dtype": "UINT8",
+            "shape": [
+              27840
+            ],
+            "strides": [
+              1
+            ]
+          },
+          {
+            "idx": 7,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 8,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          },
+          {
+            "idx": 9,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1024
+            ],
+            "strides": [
+              1024,
+              1
+            ]
+          },
+          {
+            "idx": 10,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              1,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 11,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              1,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 12,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              5500,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 13,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              5500,
+              128
+            ],
+            "strides": [
+              128,
+              1
+            ]
+          },
+          {
+            "idx": 14,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1
+            ],
+            "strides": [
+              1,
+              1
+            ]
+          },
+          {
+            "idx": 15,
+            "type": "INPUT",
+            "dtype": "INT32",
+            "shape": [
+              16
+            ],
+            "strides": [
+              1
+            ]
+          },
+          {
+            "idx": 16,
+            "type": "INPUT",
+            "dtype": "INT32",
+            "shape": [
+              16
+            ],
+            "strides": [
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 301.498,
+        "M_us": 304.73,
+        "U_us": 310.946,
+        "session_medians_us": [
+          306.90999999999997,
+          304.2,
+          303.84000000000003
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": null
+    },
+    "22fd24f941b2f66ddd9bcd3d07ebeb7671c3231f2e308a2429e7177fdb4233d5": {
+      "signature": {
+        "kernel_ids": [
+          13,
+          -1,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 1040,
+      "joint_span": {
+        "L_us": 19.78,
+        "M_us": 21.12,
+        "U_us": 23.022,
+        "session_medians_us": [
+          21.18,
+          21.06,
+          21.08
+        ],
+        "samples_per_session": [
+          1040,
+          1040,
+          1040
+        ]
+      },
+      "block": {
+        "L_us": 19.78,
+        "M_us": 21.12,
+        "U_us": 23.022,
+        "session_medians_us": [
+          21.18,
+          21.06,
+          21.08
+        ],
+        "samples_per_session": [
+          1040,
+          1040,
+          1040
+        ]
+      }
+    },
+    "3a09402e94a156ef4bf54774e7b945dec7bd868dbe40070369ed885297807fae": {
+      "signature": {
+        "kernel_ids": [
+          14,
+          -1,
+          -1
+        ],
+        "block_num": 24,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 24.186,
+        "M_us": 25.729999999999997,
+        "U_us": 27.92,
+        "session_medians_us": [
+          25.65,
+          26.009999999999998,
+          25.490000000000002
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 20.72,
+        "M_us": 22.46,
+        "U_us": 24.72,
+        "session_medians_us": [
+          22.46,
+          22.54,
+          22.42
+        ],
+        "samples_per_session": [
+          960,
+          960,
+          960
+        ]
+      }
+    },
+    "b0b464b622d9bd25a3fb7142c10cc405f869d7f270a8813c1fc73f339e52f3b5": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          15,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 3.852,
+        "M_us": 4.96,
+        "U_us": 5.526,
+        "session_medians_us": [
+          4.99,
+          4.970000000000001,
+          4.95
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 3.852,
+        "M_us": 4.96,
+        "U_us": 5.526,
+        "session_medians_us": [
+          4.99,
+          4.970000000000001,
+          4.95
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "32d2ba462bf6ab6b1541d5316a3676c9fba83f11671567aa032f3932dcf53712": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          16,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 4.94,
+        "M_us": 5.73,
+        "U_us": 6.466000000000001,
+        "session_medians_us": [
+          5.84,
+          5.65,
+          5.73
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 4.94,
+        "M_us": 5.73,
+        "U_us": 6.466000000000001,
+        "session_medians_us": [
+          5.84,
+          5.65,
+          5.73
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "aeab1476c4aa25c0368926a221b2f020a50a1340938d6193e9e04aa6dc4ca458": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          17,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 4.64,
+        "M_us": 5.27,
+        "U_us": 5.962,
+        "session_medians_us": [
+          5.27,
+          5.36,
+          5.24
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 4.64,
+        "M_us": 5.27,
+        "U_us": 5.962,
+        "session_medians_us": [
+          5.27,
+          5.36,
+          5.24
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "56e6e708f4f7c706def2208fb6afcbc74b0af9176a0aa010270c9003269b3785": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          18,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 4.614,
+        "M_us": 5.390000000000001,
+        "U_us": 6.95,
+        "session_medians_us": [
+          5.54,
+          5.33,
+          5.390000000000001
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 4.614,
+        "M_us": 5.390000000000001,
+        "U_us": 6.95,
+        "session_medians_us": [
+          5.54,
+          5.33,
+          5.390000000000001
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "37193d41b1d55b5c27ecfdd5b8cad85913ef0d7c6152ec3f0d4e8dc6a08a068d": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          19,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 4.596,
+        "M_us": 5.52,
+        "U_us": 7.02,
+        "session_medians_us": [
+          5.74,
+          5.37,
+          5.49
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 4.596,
+        "M_us": 5.52,
+        "U_us": 7.02,
+        "session_medians_us": [
+          5.74,
+          5.37,
+          5.49
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "ffee2bd65e2a4a5dc6bed7c33df5cb75cf5417d5d2a5136a56c55fe701c6f788": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          20,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1
+            ],
+            "strides": [
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 13.39,
+        "M_us": 15.45,
+        "U_us": 17.252,
+        "session_medians_us": [
+          15.09,
+          15.59,
+          15.14
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 13.39,
+        "M_us": 15.45,
+        "U_us": 17.252,
+        "session_medians_us": [
+          15.09,
+          15.59,
+          15.14
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      }
+    },
+    "f9271dc2fc05bc33ba72acb1f6ebf4f4b249df489f63fa9d79142f95f8f0581d": {
+      "signature": {
+        "kernel_ids": [
+          21,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 50.108000000000004,
+        "M_us": 124.44999999999999,
+        "U_us": 156.452,
+        "session_medians_us": [
+          128.02,
+          120.08,
+          125.72999999999999
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 36.878,
+        "M_us": 39.09,
+        "U_us": 43.836,
+        "session_medians_us": [
+          39.72,
+          38.88,
+          39.06
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "1d990c9fa0868254e7d0d2edd2b1e6c82b7d4d19b49606d057cef8e3d01442ad": {
+      "signature": {
+        "kernel_ids": [
+          22,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 116.39999999999999,
+        "M_us": 131.14,
+        "U_us": 164.07000000000002,
+        "session_medians_us": [
+          132.17,
+          129.48000000000002,
+          132.3
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 37.1,
+        "M_us": 39.36,
+        "U_us": 42.72,
+        "session_medians_us": [
+          39.32,
+          39.620000000000005,
+          39.18
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "851e7f0331a03707f94b776eb5fa5d30443b85694293c3899cb7938789a776f8": {
+      "signature": {
+        "kernel_ids": [
+          23,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 56.074,
+        "M_us": 169.99,
+        "U_us": 219.516,
+        "session_medians_us": [
+          169.06,
+          161.67,
+          174.26
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 36.836000000000006,
+        "M_us": 39.06,
+        "U_us": 42.408,
+        "session_medians_us": [
+          38.94,
+          39.08,
+          39.09
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "7fab30b5c432dba377c53bea5871790597c7c52c81dc8256b4b1aa75a9ab4db9": {
+      "signature": {
+        "kernel_ids": [
+          24,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 153.17800000000003,
+        "M_us": 196.9,
+        "U_us": 223.75400000000002,
+        "session_medians_us": [
+          198.17000000000002,
+          194.87,
+          197.87
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 36.998,
+        "M_us": 39.629999999999995,
+        "U_us": 43.482,
+        "session_medians_us": [
+          39.730000000000004,
+          39.57,
+          39.510000000000005
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "8433a5b2d5635a39e5cfdb8ef47e558d21c1cde7324b5d4dbd956bac1ab0feff": {
+      "signature": {
+        "kernel_ids": [
+          25,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 67.16199999999999,
+        "M_us": 129.8,
+        "U_us": 229.482,
+        "session_medians_us": [
+          128.37,
+          129.8,
+          137.91
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 37.018,
+        "M_us": 39.44,
+        "U_us": 43.146,
+        "session_medians_us": [
+          39.56,
+          39.33,
+          39.47
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "94cd2e789e2a20947b2306ad8042502ae35254c2d2172321bac3c55ad3f5dd36": {
+      "signature": {
+        "kernel_ids": [
+          26,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 159.012,
+        "M_us": 206.46,
+        "U_us": 230.36599999999999,
+        "session_medians_us": [
+          203.4,
+          206.05,
+          208.54000000000002
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 36.92,
+        "M_us": 39.68,
+        "U_us": 43.652,
+        "session_medians_us": [
+          39.94,
+          39.46,
+          39.71
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "70fcf43995f5d7dd33a964935e9e7d93b4626afd439bbe2a70b9a723396851f7": {
+      "signature": {
+        "kernel_ids": [
+          27,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 42.878,
+        "M_us": 83.62,
+        "U_us": 253.76800000000006,
+        "session_medians_us": [
+          83.8,
+          81.32,
+          83.35
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 38.036,
+        "M_us": 39.989999999999995,
+        "U_us": 42.812,
+        "session_medians_us": [
+          40.010000000000005,
+          39.8,
+          40.08
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "eb4434ddf2f25e2e8a5beec35231e08bf48712105231ccd4852f944a100010a2": {
+      "signature": {
+        "kernel_ids": [
+          28,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 41.757999999999996,
+        "M_us": 44.370000000000005,
+        "U_us": 73.45200000000001,
+        "session_medians_us": [
+          44.260000000000005,
+          44.72,
+          44.31
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 38.138,
+        "M_us": 39.79,
+        "U_us": 41.52,
+        "session_medians_us": [
+          39.78,
+          39.9,
+          39.69
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "532eff0db56b65f7f92de27b8d902bb403a3686bb07ff960ac1547366da00c85": {
+      "signature": {
+        "kernel_ids": [
+          29,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 41.856,
+        "M_us": 44.49,
+        "U_us": 84.554,
+        "session_medians_us": [
+          44.18,
+          44.61,
+          44.85
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 38.24,
+        "M_us": 39.93,
+        "U_us": 42.088,
+        "session_medians_us": [
+          40.03,
+          40.11,
+          39.74
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "365ae7e5e82215657fa03938705ab08b7384d63e85c5ff684dfe7fda8a66e003": {
+      "signature": {
+        "kernel_ids": [
+          30,
+          -1,
+          -1
+        ],
+        "block_num": 6,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 41.04,
+        "M_us": 44.019999999999996,
+        "U_us": 46.898,
+        "session_medians_us": [
+          43.66,
+          44.03,
+          44.63
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 38.14,
+        "M_us": 39.68,
+        "U_us": 41.432,
+        "session_medians_us": [
+          39.64,
+          39.59,
+          39.730000000000004
+        ],
+        "samples_per_session": [
+          240,
+          240,
+          240
+        ]
+      }
+    },
+    "59658ae54fc97a60704b9fd6fcd60b206085ded56f1072da32a514f5512914f8": {
+      "signature": {
+        "kernel_ids": [
+          31,
+          -1,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 2200,
+      "joint_span": {
+        "L_us": 37.96,
+        "M_us": 40.66,
+        "U_us": 44.42,
+        "session_medians_us": [
+          40.44,
+          40.64,
+          40.86
+        ],
+        "samples_per_session": [
+          2200,
+          2200,
+          2200
+        ]
+      },
+      "block": {
+        "L_us": 37.96,
+        "M_us": 40.66,
+        "U_us": 44.42,
+        "session_medians_us": [
+          40.44,
+          40.64,
+          40.86
+        ],
+        "samples_per_session": [
+          2200,
+          2200,
+          2200
+        ]
+      }
+    },
+    "91912ec068146d241a55567d12f2d46aa4f66e5e6d2cbb2a20781032269be2a2": {
+      "signature": {
+        "kernel_ids": [
+          32,
+          -1,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              204800,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 2200,
+      "joint_span": {
+        "L_us": 37.94,
+        "M_us": 40.52,
+        "U_us": 44.34,
+        "session_medians_us": [
+          40.52,
+          40.46,
+          40.54
+        ],
+        "samples_per_session": [
+          2200,
+          2200,
+          2200
+        ]
+      },
+      "block": {
+        "L_us": 37.94,
+        "M_us": 40.52,
+        "U_us": 44.34,
+        "session_medians_us": [
+          40.52,
+          40.46,
+          40.54
+        ],
+        "samples_per_session": [
+          2200,
+          2200,
+          2200
+        ]
+      }
+    },
+    "e6892a4b79177b0d2fec35f3362681533c8e5a41e6537a3fa8b966191ff3b97b": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          33,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              1
+            ],
+            "strides": [
+              1,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 680,
+      "joint_span": {
+        "L_us": 5.08,
+        "M_us": 5.8,
+        "U_us": 6.702000000000001,
+        "session_medians_us": [
+          5.76,
+          5.84,
+          5.85
+        ],
+        "samples_per_session": [
+          680,
+          680,
+          680
+        ]
+      },
+      "block": {
+        "L_us": 5.08,
+        "M_us": 5.8,
+        "U_us": 6.702000000000001,
+        "session_medians_us": [
+          5.76,
+          5.84,
+          5.85
+        ],
+        "samples_per_session": [
+          680,
+          680,
+          680
+        ]
+      }
+    },
+    "ebe75ed6e50c1ed1d0a0af1ba7dd9bf20d9192c7f8aeb1dd87cba5ab945dd53d": {
+      "signature": {
+        "kernel_ids": [
+          34,
+          -1,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              17408
+            ],
+            "strides": [
+              17408,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              696320,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 3400,
+      "joint_span": {
+        "L_us": 34.52,
+        "M_us": 37.76,
+        "U_us": 42.92,
+        "session_medians_us": [
+          37.79,
+          37.8,
+          37.7
+        ],
+        "samples_per_session": [
+          3400,
+          3400,
+          3400
+        ]
+      },
+      "block": {
+        "L_us": 34.52,
+        "M_us": 37.76,
+        "U_us": 42.92,
+        "session_medians_us": [
+          37.79,
+          37.8,
+          37.7
+        ],
+        "samples_per_session": [
+          3400,
+          3400,
+          3400
+        ]
+      }
+    },
+    "9cf5f7a3284ffebea7ce2df6192454c671ec9fdab8db5c8ca9c3594464cf2228": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          35,
+          -1
+        ],
+        "block_num": 5,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 2,
+            "type": "INOUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 3,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              40,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 4,
+            "type": "INOUT",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 40,
+      "joint_span": {
+        "L_us": 3.756,
+        "M_us": 4.06,
+        "U_us": 4.322,
+        "session_medians_us": [
+          4.06,
+          4.06,
+          4.06
+        ],
+        "samples_per_session": [
+          40,
+          40,
+          40
+        ]
+      },
+      "block": {
+        "L_us": 3.298,
+        "M_us": 3.62,
+        "U_us": 4.02,
+        "session_medians_us": [
+          3.6,
+          3.64,
+          3.64
+        ],
+        "samples_per_session": [
+          200,
+          200,
+          200
+        ]
+      }
+    },
+    "9b90ba775be037440fa1dd29446e2022d2652ac6dbc00e24e5aff18608512ef7": {
+      "signature": {
+        "kernel_ids": [
+          -1,
+          36,
+          -1
+        ],
+        "block_num": 1,
+        "tensors": [
+          {
+            "idx": 0,
+            "type": "OUTPUT_EXISTING",
+            "dtype": "BFLOAT16",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          },
+          {
+            "idx": 1,
+            "type": "INPUT",
+            "dtype": "FLOAT32",
+            "shape": [
+              16,
+              5120
+            ],
+            "strides": [
+              5120,
+              1
+            ]
+          }
+        ]
+      },
+      "task_count": 1,
+      "joint_span": {
+        "L_us": 12.7,
+        "M_us": 12.94,
+        "U_us": 13.48,
+        "session_medians_us": [
+          12.94,
+          12.7,
+          13.48
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      },
+      "block": {
+        "L_us": 12.7,
+        "M_us": 12.94,
+        "U_us": 13.48,
+        "session_medians_us": [
+          12.94,
+          12.7,
+          13.48
+        ],
+        "samples_per_session": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "block_lower_quantizes_to_zero_tasks": 2243,
+  "block_lower_quantizes_to_zero_task_fraction": 0.21152395322519804,
+  "cost_model_frozen": false,
+  "limitations": [
+    "Dep-gen does not serialize scalar values; tensor-signature groups may merge scalar variants",
+    "seq_lens tensor contents need a workload guard; [16] is not proof of seq=3500",
+    "MIX joint block identities unavailable at level 1; only whole joint task spans are reported",
+    "P10/P90 intervals are empirical, not hard worst-case bounds",
+    "Diagnostic device wall is excluded from performance comparisons"
+  ]
+}

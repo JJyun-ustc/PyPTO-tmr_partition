@@ -1,0 +1,41 @@
+{
+  "version": "frozen-before-pilot",
+  "card": 6,
+  "baseline": "b830d6640f2ef31b4df3e5931051f7e0eb4a8f1f",
+  "pilot_cycles": [
+    0
+  ],
+  "formal_cycles": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "pilot_rounds": 7,
+  "formal_rounds": 22,
+  "warmups_per_case": 2,
+  "workloads": [
+    "ready",
+    "early",
+    "bridge",
+    "mix_ready",
+    "mix_early"
+  ],
+  "native": [
+    "fifo"
+  ],
+  "i1": [
+    "fifo",
+    "overlap",
+    "priority",
+    "tail"
+  ],
+  "order_seed": "1234+cycle",
+  "process_order": "alternate native/i1 by cycle parity",
+  "device_diagnostics": false,
+  "bootstrap": "10000 resamples of paired cycle median ratios, seed1234; pilot excluded",
+  "source_model": "frozen-fingerprints.json",
+  "admission": "No tuning after pilot; all four arms and all five workloads reported. Failure stops experiment, no silent retry."
+}
