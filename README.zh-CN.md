@@ -1,6 +1,20 @@
 # PyPTO TMR：AICPU cluster 放置研究
 
-## 最新：流式动作调度实现与 CPU 验证
+## 最新：i 系列静态优先级原型（2026-12-09）
+
+i 系列研究编译期任务元数据能否在不改变依赖、配对、回收和 sync-start 准入协议的前提下改善 TMR 派发。原型在任务 payload 中加入 8 字节优先级提示，并在 ready/early 领取点做有界选择。
+
+已验证：ready/early/partial/PENDING 与 MIX 的协议适配；96 项 CPU 集成用例、10 万次选择器场景、10 个最终诊断用例、2 个上游非 sync 回归；Qwen hint-off 的 37 个计算 hash 与 native 一致。编译器原型与 Qwen metadata lowering/codegen 也通过。
+
+端到端收益尚未成立：Qwen 证明在 `closed=0` 处停止，临时成本表未冻结，旧对称区间离线测试没有严格提升。主要阻塞与下一步见问题文档。
+
+- [i 系列方案](docs/zh/experiments/tmr-cluster/i-series/plan.md)
+- [i1 协议与结果](docs/zh/experiments/tmr-cluster/i-series/i1-early-partial-results.md)
+- [Qwen 自动提示结果](docs/zh/experiments/tmr-cluster/i-series/i1-auto-qwen-results.md)
+- [跨实验主要问题](docs/zh/experiments/tmr-cluster/i-series/i-series-open-problems.md)
+- [i1 原始证据](official-results/i-series-i1-20261207-card6/) · [Qwen 原始证据](official-results/i-series-i1-auto-qwen-20261207-card6/)
+
+## 上一轮：流式动作调度实现与 CPU 验证
 
 C/D 已接入真实空槽上的队头比较。**60 项 C++、42 项 Python 检查通过**；每策略完整 Qwen 前缀 CPU 回放完成 **11,166 个任务、17,850 个 block**。D 在 2,995 次比较中使用 1,441 次可见汇合，当前回放没有改选收益。
 
