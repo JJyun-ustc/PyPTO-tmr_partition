@@ -1,5 +1,7 @@
 # PyPTO TMR: AICPU cluster placement study
 
+**English** | [简体中文](README.zh-CN.md)
+
 ## Latest: i-series static priority prototype (2026-12-09)
 
 The i series asks whether compile-time task metadata can improve TMR dispatch

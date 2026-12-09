@@ -1,5 +1,7 @@
 # PyPTO TMR：AICPU cluster 放置研究
 
+[English](README.md) | **简体中文**
+
 ## 最新：i 系列静态优先级原型（2026-12-09）
 
 i 系列研究编译期任务元数据能否在不改变依赖、配对、回收和 sync-start 准入协议的前提下改善 TMR 派发。原型在任务 payload 中加入 8 字节优先级提示，并在 ready/early 领取点做有界选择。
