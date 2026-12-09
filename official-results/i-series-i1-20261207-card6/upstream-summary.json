@@ -1,0 +1,32 @@
+[
+  {
+    "case": "spmd_multiblock_mix",
+    "tasks": 5,
+    "component_records": 282,
+    "block_counts": [
+      2,
+      8,
+      12,
+      24,
+      48
+    ],
+    "numerical_golden_passed": true,
+    "component_counts_passed": true,
+    "percore_no_overlap": true,
+    "sync_start": false,
+    "purpose": "no-hint protocol regression, not a priority-performance claim"
+  },
+  {
+    "case": "spmd_paged_attention",
+    "tasks": 1,
+    "component_records": 72,
+    "block_counts": [
+      24
+    ],
+    "numerical_golden_passed": true,
+    "component_counts_passed": true,
+    "percore_no_overlap": true,
+    "sync_start": false,
+    "purpose": "no-hint protocol regression, not a priority-performance claim"
+  }
+]

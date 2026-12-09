@@ -1,0 +1,1857 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e093514..f046ea8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -104,6 +104,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/msgpack.cmake)
+ 
+ # PyPTO core sources
+ set(PYPTO_SOURCES
++    src/ir/transforms/derive_task_priority_hints_pass.cpp
+     # Core
+     src/core/backtrace.cpp
+     src/core/error.cpp
+diff --git a/docs/en/dev/codegen/00-pto_codegen.md b/docs/en/dev/codegen/00-pto_codegen.md
+index 8425497..6758321 100644
+--- a/docs/en/dev/codegen/00-pto_codegen.md
++++ b/docs/en/dev/codegen/00-pto_codegen.md
+@@ -161,7 +161,7 @@ destination as the first input, as PTOAS requires. `buffer.extract` renders as
+ 
+ ### Shared native emission
+ 
+-Tile and Buffer share [native metadata and formatting](../passes/58-lower_tile_to_buffer.md#shared-native-emission).
++Tile and Buffer share [native metadata and formatting](../passes/59-lower_tile_to_buffer.md#shared-native-emission).
+ 
+ ### Class Structure
+ 
+diff --git a/docs/en/dev/codegen/01-orchestration_codegen.md b/docs/en/dev/codegen/01-orchestration_codegen.md
+index 3bb602d..8a63c30 100644
+--- a/docs/en/dev/codegen/01-orchestration_codegen.md
++++ b/docs/en/dev/codegen/01-orchestration_codegen.md
+@@ -6,7 +6,7 @@ Orchestration codegen follows the same principle as [PTO codegen](00-pto_codegen
+ 
+ For example, return-to-parameter tracing (mapping callee return values back to `Out` parameters) is analysis that should be resolved by a pass before codegen sees the IR. The [`NormalizeReturnOrder`](../passes/30-normalize_return_order.md) pass now canonicalizes this before codegen, so orchestration codegen maps `return[i]` directly to `out_indices[i]` without tracing through `tile.store`/yield chains.
+ 
+-Likewise, deciding whether a `ForStmt` iter_arg needs a materialised carry variable used to require an alias-equivalence fixpoint over the loop body. The [`ClassifyIterArgCarry`](../passes/55-classify_iter_arg_carry.md) pass now stamps that decision (and the TaskId fence-array extent) onto `ForStmt::attrs_`, so codegen reads `iter_arg_rebind_<i>` / `iter_arg_array_size_<i>` instead of deriving them.
++Likewise, deciding whether a `ForStmt` iter_arg needs a materialised carry variable used to require an alias-equivalence fixpoint over the loop body. The [`ClassifyIterArgCarry`](../passes/56-classify_iter_arg_carry.md) pass now stamps that decision (and the TaskId fence-array extent) onto `ForStmt::attrs_`, so codegen reads `iter_arg_rebind_<i>` / `iter_arg_array_size_<i>` instead of deriving them.
+ 
+ ## Overview
+ 
+@@ -141,7 +141,7 @@ const ChipTensor& tmp = alloc_0.get_ref(0);
+ 
+ All task submission is wrapped in a top-level `SIMPLER_SCOPE()`. Codegen no longer
+ decides scope placement from the `for` / `if` structure: the
+-[MaterializeRuntimeScopes](../passes/54-materialize_runtime_scopes.md) pass
++[MaterializeRuntimeScopes](../passes/55-materialize_runtime_scopes.md) pass
+ inserts explicit AUTO `RuntimeScopeStmt` nodes (the function body and each
+ `for` / `if` body) into the IR, and codegen emits `SIMPLER_SCOPE` 1:1 from those
+ nodes (manual scopes lower to `SIMPLER_SCOPE(ScopeMode::MANUAL)`):
+diff --git a/docs/en/dev/ir/02-types.md b/docs/en/dev/ir/02-types.md
+index efce009..15acd2e 100644
+--- a/docs/en/dev/ir/02-types.md
++++ b/docs/en/dev/ir/02-types.md
+@@ -105,12 +105,12 @@ rule at construction, including when attributes are attached with
+ `ir.set_call_attrs`.
+ 
+ The public Tile DSL uses `TileType`; default whole-kernel selection converts
+-supported functions through [LowerTileToBuffer](../passes/58-lower_tile_to_buffer.md).
++supported functions through [LowerTileToBuffer](../passes/59-lower_tile_to_buffer.md).
+ Direct PTO emission also accepts explicitly constructed buffer programs
+ with dense row-major Vec FP16/BF16/FP32/INT32 descriptors of rank one or two,
+ and static positive-valid FP32 column-major `[R,1]` descriptors with `R` a multiple of eight,
+ UINT8 predicate and UINT32 workspace descriptors for
+-[cast/compare/select recipes](../passes/58-lower_tile_to_buffer.md),
++[cast/compare/select recipes](../passes/59-lower_tile_to_buffer.md),
+ scalar parameters and control flow, and the buffer operations below. Ordinary GM
+ parameters support dense ND rank-2 FP16/BF16/FP32/INT32 tensors with static
+ physical shapes and more than one column. Arithmetic recipes impose their own
+@@ -203,7 +203,7 @@ Address emission depends only on the allocation operand; the legacy
+ operands remain in their lexical scope. No logical `TileType` or `MemRef` is
+ reconstructed, and no implicit tile allocation pass runs on this path. The
+ pipeline with `enable_buffer_ir=True` converts Tile IR before emission through
+-[LowerTileToBuffer](../passes/58-lower_tile_to_buffer.md).
++[LowerTileToBuffer](../passes/59-lower_tile_to_buffer.md).
+ 
+ Static storage views use ordinary SSA alias edges in the same Buffer stage:
+ 
+diff --git a/docs/en/dev/language/01-statements.md b/docs/en/dev/language/01-statements.md
+index 2d75e12..9d694fa 100644
+--- a/docs/en/dev/language/01-statements.md
++++ b/docs/en/dev/language/01-statements.md
+@@ -174,7 +174,7 @@ for (x,) in pl.while_(init_values=(x_init,)):
+ | `pl.spmd(N, optimizations=[pl.split(MODE)])` | `Spmd(InCore(split=MODE))` | Legacy split metadata on the inner InCore; non-NONE mixed-kernel splits are rejected |
+ | `pl.spmd(N, optimizations=[pl.cross_core_slot(slot_num=N)])` | `Spmd(InCore(slot_num=N))` | Slot count applies to the inner InCore (both forms); compatible with explicit `pl.split_aiv` regions |
+ | `pl.scope(mode=pl.ScopeMode.MANUAL)` / `pl.manual_scope()` | `Runtime(manual=true)` | Orchestrator MANUAL scope — user manages task ordering. Allowed in either `auto_scope` mode (it is a dependency-semantics choice). See [Manual dependency primitives](02-manual_dependencies.md#manual-dependency-primitives) |
+-| `pl.scope()` | `Runtime(manual=false)` | Orchestrator AUTO scope (`SIMPLER_SCOPE()`). Hand-placing one requires `@pl.function(auto_scope=False)` (in the default `auto_scope=True` the compiler owns AUTO placement). See [MaterializeRuntimeScopes](../passes/54-materialize_runtime_scopes.md) |
++| `pl.scope()` | `Runtime(manual=false)` | Orchestrator AUTO scope (`SIMPLER_SCOPE()`). Hand-placing one requires `@pl.function(auto_scope=False)` (in the default `auto_scope=True` the compiler owns AUTO placement). See [MaterializeRuntimeScopes](../passes/55-materialize_runtime_scopes.md) |
+ 
+ `pl.scope(..., name_hint="label")` and `pl.manual_scope(name_hint="label")`
+ accept an optional string literal, defaulting to `""`. The label is preserved
+diff --git a/docs/en/dev/language/05-cache-policy.md b/docs/en/dev/language/05-cache-policy.md
+index 9e7394d..4a7ec82 100644
+--- a/docs/en/dev/language/05-cache-policy.md
++++ b/docs/en/dev/language/05-cache-policy.md
+@@ -259,7 +259,7 @@ Design notes that keep the chain honest:
+   [`InjectGMPipeBuffer`](../passes/27-inject_gm_pipe_buffer.md) and
+   [`MaterializeDistTensorCtx`](../passes/52-materialize_dist_tensor_ctx.md)
+   append, and
+-  [`MaterializeValidShapeSymbols`](../passes/57-materialize_valid_shape_symbols.md)
++  [`MaterializeValidShapeSymbols`](../passes/58-materialize_valid_shape_symbols.md)
+   *prepends*. That is why pass 11 erases the attr after converting it.
+ - **The kwarg is an `int`, not the enum.** It follows `tile.store`'s `atomic`
+   kwarg, so the serializer, deserializer, `structural_hash` and
+diff --git a/docs/en/dev/passes/00-pass_manager.md b/docs/en/dev/passes/00-pass_manager.md
+index 03c7f29..5da7fe4 100644
+--- a/docs/en/dev/passes/00-pass_manager.md
++++ b/docs/en/dev/passes/00-pass_manager.md
+@@ -162,6 +162,7 @@ struct PassProperties {
+ | LegalizeSpmdLaunches | SSAForm, NoNestedCalls, ReturnParamsExplicit | SSAForm, NoNestedCalls, NormalizedStmtStructure | CallDirectionsResolved, RuntimeScopesMaterialized, IterArgCarryClassified |
+ | DeriveCallDirections | SplitIncoreOrch | CallDirectionsResolved | — |
+ | AutoDeriveTaskDependencies | SplitIncoreOrch, CallDirectionsResolved | CallDirectionsResolved | — |
++| DeriveTaskPriorityHints | SplitIncoreOrch, CallDirectionsResolved | CallDirectionsResolved | — |
+ | ExpandManualPhaseFence | NoNestedCalls, NormalizedStmtStructure, CallDirectionsResolved | NoNestedCalls, NormalizedStmtStructure, CallDirectionsResolved | — |
+ | SynthesizeAllReduceSignals | — | — | — |
+ | MaterializeCommDomainScopes | — | CommDomainScopesMaterialized | — |
+@@ -543,10 +544,11 @@ The PTO-oriented tile stage of `Default` is:
+ 38. [`MaterializeDistTensorCtx`](52-materialize_dist_tensor_ctx.md) (explicit CommCtx params/args for DistributedTensor params)
+ 39. `Simplify`
+ 40. [`LegalizeGraphBoundary`](53-legalize_graph_boundary.md) (hoists values a Graph body derives from its boundary scalars to the call sites, and rejects the boundaries the host_build_graph runtime cannot record; no-op for programs with no Graph function)
+-41. [`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md) (inserts AUTO RuntimeScopeStmt so orchestration codegen emits SIMPLER_SCOPE 1:1)
+-42. [`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md) (stamps each ForStmt iter_arg as trivial alias / rebind carry, and sizes manual-scope TaskId fence arrays)
+-43. [`InsertCommFence`](56-insert_comm_fence.md) (inserts a whole-tensor system.cacheinvalid + GM system.fence between each publishing write and the pld.system.notify that releases it; runs after every statement-reordering pass so the inserted ops stay adjacent to their notify through codegen)
+-44. [`MaterializeValidShapeSymbols`](57-materialize_valid_shape_symbols.md) (runs dead last; turns each device-kernel valid_shape symbol the kernel cannot bind into a leading Scalar[INDEX] param fed from the call site's actual valid extent)
++41. [`DeriveTaskPriorityHints`](54-derive_task_priority_hints.md) (experimental A2/A3 TMR metadata; empty model emits no hints)
++42. [`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md) (inserts AUTO RuntimeScopeStmt so orchestration codegen emits SIMPLER_SCOPE 1:1)
++43. [`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md) (stamps each ForStmt iter_arg as trivial alias / rebind carry, and sizes manual-scope TaskId fence arrays)
++44. [`InsertCommFence`](57-insert_comm_fence.md) (inserts a whole-tensor system.cacheinvalid + GM system.fence between each publishing write and the pld.system.notify that releases it; runs after every statement-reordering pass so the inserted ops stay adjacent to their notify through codegen)
++45. [`MaterializeValidShapeSymbols`](58-materialize_valid_shape_symbols.md) (runs dead last; turns each device-kernel valid_shape symbol the kernel cannot bind into a leading Scalar[INDEX] param fed from the call site's actual valid extent)
+ 
+ [`ResolveBackendOpLayouts`](24-resolve_backend_op_layouts.md) repairs
+ backend-constrained elementwise tile ops using registered layout metadata.
+@@ -576,7 +578,7 @@ so the call might have observable side effects. The DCE step recurses into
+ `ForStmt`/`IfStmt`/`WhileStmt`/`ScopeStmt` bodies so nested dead scalars
+ are cleaned up as well.
+ 
+-With `enable_buffer_ir=True`, the final [LowerTileToBuffer](58-lower_tile_to_buffer.md)
++With `enable_buffer_ir=True`, the final [LowerTileToBuffer](59-lower_tile_to_buffer.md)
+ pass runs after `MaterializeValidShapeSymbols` and replaces planned device Tile
+ storage with verified explicit Buffer operations. This migration option must
+ remain unchanged between constructing and running the pass manager.
+@@ -624,4 +626,4 @@ print(p.get_produced_properties())   # {SSAForm}
+ fallback, then invalidates the lowered property. Pass order is unchanged.
+ 
+ The default Buffer rollout selects complete supported kernels before storage
+-legalization; see [whole-kernel selection](58-lower_tile_to_buffer.md#default-whole-kernel-selection).
++legalization; see [whole-kernel selection](59-lower_tile_to_buffer.md#default-whole-kernel-selection).
+diff --git a/docs/en/dev/passes/10-outline_incore_scopes.md b/docs/en/dev/passes/10-outline_incore_scopes.md
+index 8d0d105..5836a2a 100644
+--- a/docs/en/dev/passes/10-outline_incore_scopes.md
++++ b/docs/en/dev/passes/10-outline_incore_scopes.md
+@@ -317,7 +317,7 @@ function attr is the single carrier, until
+ across that window — later passes both append to
+ ([`InjectGMPipeBuffer`](27-inject_gm_pipe_buffer.md),
+ [`MaterializeDistTensorCtx`](52-materialize_dist_tensor_ctx.md)) and prepend onto
+-([`MaterializeValidShapeSymbols`](57-materialize_valid_shape_symbols.md)) param
++([`MaterializeValidShapeSymbols`](58-materialize_valid_shape_symbols.md)) param
+ lists. Two user errors are rejected here with `CHECK_SPAN`: a declaration naming
+ a tensor the scope body does not capture (it is neither read nor written, so no parameter
+ carries the policy), and `BYPASS` on a parameter `InferParamDirections` resolved
+@@ -456,7 +456,7 @@ Rules the carry follows:
+ 
+ **Codegen is unchanged.** The yielded value is the call's result on a parameter
+ the callee returns, so
+-[`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md) puts it in the iter_arg's
++[`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md) puts it in the iter_arg's
+ alias class (its written-arg and `TupleGetItemExpr` rules) and marks the carry
+ **trivial**: iter_arg and return_var both emit as the init value's name. The carry
+ is SSA bookkeeping, not a new buffer. Nothing miscompiled without it either --
+diff --git a/docs/en/dev/passes/39-materialize_semantic_aliases.md b/docs/en/dev/passes/39-materialize_semantic_aliases.md
+index f8eeb20..5d0549f 100644
+--- a/docs/en/dev/passes/39-materialize_semantic_aliases.md
++++ b/docs/en/dev/passes/39-materialize_semantic_aliases.md
+@@ -356,4 +356,4 @@ simultaneously overlapping destination windows must be resolved before final
+ Buffer lowering. Unselected kernels and explicit Off mode retain their previous Tile behavior.
+ 
+ The default Buffer rollout selects complete supported kernels before storage
+-legalization; see [whole-kernel selection](58-lower_tile_to_buffer.md#default-whole-kernel-selection).
++legalization; see [whole-kernel selection](59-lower_tile_to_buffer.md#default-whole-kernel-selection).
+diff --git a/docs/en/dev/passes/53-legalize_graph_boundary.md b/docs/en/dev/passes/53-legalize_graph_boundary.md
+index 00cef56..1e951de 100644
+--- a/docs/en/dev/passes/53-legalize_graph_boundary.md
++++ b/docs/en/dev/passes/53-legalize_graph_boundary.md
+@@ -376,7 +376,7 @@ which decodes values directly in both supported runtimes.
+ ## Position in the pipeline
+ 
+ Runs after the final `Simplify` and immediately before
+-[`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md).
++[`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md).
+ 
+ That position is forced from both sides. `DeriveCallDirections` and
+ `AutoDeriveTaskDependencies` must already have run, so argument directions and
+@@ -416,7 +416,7 @@ instead of the graph heap, which is independent of where the caller puts it.
+ ## See also
+ 
+ - [Pass Manager](00-pass_manager.md) — full pipeline order
+-- [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) — runs immediately after
++- [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) — runs immediately after
+ 
+ ## Host control tensors
+ 
+diff --git a/docs/en/dev/passes/54-derive_task_priority_hints.md b/docs/en/dev/passes/54-derive_task_priority_hints.md
+new file mode 100644
+index 0000000..9aa2ddf
+--- /dev/null
++++ b/docs/en/dev/passes/54-derive_task_priority_hints.md
+@@ -0,0 +1,85 @@
++# DeriveTaskPriorityHints
++
++Experimental i1 metadata analysis for A2/A3 TensorMapAndRingBuffer. It runs after
++`DeriveCallDirections`, `AutoDeriveTaskDependencies`, final simplification and
++`LegalizeGraphBoundary`, immediately before `MaterializeRuntimeScopes`.
++
++The pass requires `SplitIncoreOrch` and `CallDirectionsResolved`, preserves
++`CallDirectionsResolved`, and asserts no graph-completeness property. It changes
++only call-site metadata. Dependencies, compute kernels, launch sizes, sync-start,
++early resolution, predicates and the Call/Submit distinction are preserved.
++
++## Model contract
++
++`passes.TaskPriorityModel` is copied into `PassContext(task_priority_model=...)`.
++Nested compilation and profiling contexts forward it. No environment variable,
++global model, runtime observer or live DFX input is used. An empty cost table
++removes stale hints and emits none. HBG and non-A2/A3 targets are untouched.
++
++`task_priority_cost_key(program, call_like)` identifies device/wrapper code,
++callee, launch size, sync setting, static tensor dtype/layout/shape/strides and
++literal scalar arguments. Dynamic extents/scalars and orchestration callees
++produce an empty key. Calibration manifests must additionally bind compiler,
++runtime, toolchain, device and binary hashes. The IR structural hash is a lookup
++identity, not a cryptographic source attestation. Tensor contents, including
++`seq_lens`, are not proved by their shape: a workload guard or unknown fallback
++is still necessary when contents affect cost.
++
++Each cost entry contains six integer nanosecond values:
++
++```python
++model.costs[key] = [block_L, block_U, joint_span_L, joint_span_U, edge_L, edge_U]
++model.quantum_ns = 20480
++model.domain = 1
++```
++
++Joint span is measured at the actual block count. It cannot be reconstructed
++from a block duration measured at another launch size. MIX remains one joint
++task; its communication/barrier must not be split into independent costs.
++P10/P90 calibration intervals are empirical, not hard real-time bounds.
++
++## Proof boundary and interval recurrence
++
++The initial implementation certifies only closed, straight-line MANUAL task
++regions with locally resolvable explicit TaskIds. It indexes definitions and
++reads user and compiler dependency edges, then performs reverse DAG dynamic
++programming. It does not invent dependencies from source order. AUTO regions,
++unresolved TaskId arrays, external dependencies, loops and conditional branches
++remain unknown. In particular, the presence of some compiler edges is not proof
++that all TensorMap hazards were covered. Forty repeated layer bodies do not by
++themselves prove an affine loop-carried tail template.
++
++For a node `v`, `tail(v) = max(edge(v,u) + rank(u))` and
++`rank(v) = joint_span(v) + tail(v)`. Both endpoints propagate independently;
++an unknown successor invalidates the predecessor tail. The emitted hint holds
++**tail**, excluding this task's own service, because the runtime adds its
++remaining-block service term. This avoids double counting.
++
++Encoding rounds lower bounds down and upper bounds up under one common quantum.
++Missing/invalid costs, arithmetic overflow and unencodable tail/block fields
++emit no hint (runtime domain zero). `domain` must be in 1..255. Sync-start and
++dependency-only dummy/fence launches never receive hints.
++
++The predecessor-delay byte uses the maximum calibrated full joint span of
++direct root producers, without reading runtime time or assuming elapsed service.
++A fully claimed producer can itself still be gated: if any direct producer has
++predecessors, its release wait is unproved and delay stays 255. Missing or
++unencodable producer costs also yield 255, preserving early FIFO. The root-span
++estimate is statistical, not a hard deadline. The existing i1 STAGING, identity, mask/domain, W32, partial-claim and
++stable-rotation guards remain authoritative.
++
++Indexing and graph analysis cost O(N+E), with ordered program lookups adding
++O(N log N). Device definition identity is cached once per pass. No loop is
++virtually unrolled into an unbounded graph. Per-hinted-call metadata is a scalar
++encoded string in IR, lowered to one eight-byte `CoreTaskPriorityHint` assignment
++after arguments/dependencies/launch metadata and before submission. Codegen
++validates the six numeric fields and emits once for a MIX task. Call and Submit
++share that dispatch rail; codegen never performs graph analysis.
++
++## Current workload limitation
++
++This first proof engine does not certify full Qwen3-14B forty-layer downstream
++chains. Do not describe bridge-generated or diagnostic-derived ranks as compiler
++coverage. A useful next extension needs TaskId-array/loop-carry proofs, AUTO-edge
++completeness certificates and guarded cost keys. Adding those is separate from
++claiming end-to-end speedup for this implementation.
+diff --git a/docs/en/dev/passes/54-materialize_runtime_scopes.md b/docs/en/dev/passes/55-materialize_runtime_scopes.md
+similarity index 98%
+rename from docs/en/dev/passes/54-materialize_runtime_scopes.md
+rename to docs/en/dev/passes/55-materialize_runtime_scopes.md
+index 59bde53..a0e8476 100644
+--- a/docs/en/dev/passes/54-materialize_runtime_scopes.md
++++ b/docs/en/dev/passes/55-materialize_runtime_scopes.md
+@@ -43,8 +43,8 @@ default mode, where the compiler owns placement).
+ **When to use**: in the `Default` strategy, immediately after
+ [`LegalizeGraphBoundary`](53-legalize_graph_boundary.md) — which follows the
+ final `Simplify` — and before
+-[`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md) and
+-[`InsertCommFence`](56-insert_comm_fence.md). Running after every rewriting
++[`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md) and
++[`InsertCommFence`](57-insert_comm_fence.md). Running after every rewriting
+ transform means none of them has to reason about the inserted scope wrappers.
+ 
+ **Scope**: orchestration bodies — `Orchestration` and `Graph` — are modified.
+diff --git a/docs/en/dev/passes/55-classify_iter_arg_carry.md b/docs/en/dev/passes/56-classify_iter_arg_carry.md
+similarity index 97%
+rename from docs/en/dev/passes/55-classify_iter_arg_carry.md
+rename to docs/en/dev/passes/56-classify_iter_arg_carry.md
+index 1feb578..9682c23 100644
+--- a/docs/en/dev/passes/55-classify_iter_arg_carry.md
++++ b/docs/en/dev/passes/56-classify_iter_arg_carry.md
+@@ -26,8 +26,8 @@ the `pl.parallel` loop that owns the array; a `Sequential` loop threading that
+ array through an inner `pl.parallel` inherits the inner extent.
+ 
+ **When to use**: in the `Default` strategy, immediately after
+-[`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md) and immediately
+-before [`InsertCommFence`](56-insert_comm_fence.md). Running this late means the
++[`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md) and immediately
++before [`InsertCommFence`](57-insert_comm_fence.md). Running this late means the
+ classified IR is exactly the IR codegen lowers — `InsertCommFence` only adds
+ InCore fence ops and never touches Orchestration `ForStmt` iter_args.
+ 
+@@ -145,6 +145,6 @@ collection when that trip count is dynamic.
+ 
+ ## See also
+ 
+-- [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) — the pass that runs immediately before
++- [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) — the pass that runs immediately before
+ - [Orchestration codegen](../codegen/01-orchestration_codegen.md) — the consumer of the stamped plan
+ - [Pass manager](00-pass_manager.md)
+diff --git a/docs/en/dev/passes/56-insert_comm_fence.md b/docs/en/dev/passes/57-insert_comm_fence.md
+similarity index 99%
+rename from docs/en/dev/passes/56-insert_comm_fence.md
+rename to docs/en/dev/passes/57-insert_comm_fence.md
+index eeae992..3bac0f2 100644
+--- a/docs/en/dev/passes/56-insert_comm_fence.md
++++ b/docs/en/dev/passes/57-insert_comm_fence.md
+@@ -144,7 +144,7 @@ It runs after every statement-reordering pass in the Default pipeline
+ (`SkewCrossCorePipeline`, `LowerPipelineLoops`, `CanonicalizeIOOrder`, ...). The
+ inserted ops have no operands and no dependency edges, so an earlier insertion
+ could be moved away from its notify/wait; running here keeps them adjacent through
+-codegen. Only [`MaterializeValidShapeSymbols`](57-materialize_valid_shape_symbols.md)
++codegen. Only [`MaterializeValidShapeSymbols`](58-materialize_valid_shape_symbols.md)
+ follows, and it rewrites device-kernel signatures rather than reordering statements. The passes before it only touch orchestration bodies (`Orchestration` and
+ `Graph`), so the InCore IR
+ this pass sees is exactly what codegen lowers.
+diff --git a/docs/en/dev/passes/57-materialize_valid_shape_symbols.md b/docs/en/dev/passes/58-materialize_valid_shape_symbols.md
+similarity index 100%
+rename from docs/en/dev/passes/57-materialize_valid_shape_symbols.md
+rename to docs/en/dev/passes/58-materialize_valid_shape_symbols.md
+diff --git a/docs/en/dev/passes/58-lower_tile_to_buffer.md b/docs/en/dev/passes/59-lower_tile_to_buffer.md
+similarity index 100%
+rename from docs/en/dev/passes/58-lower_tile_to_buffer.md
+rename to docs/en/dev/passes/59-lower_tile_to_buffer.md
+diff --git a/docs/en/dev/passes/index.md b/docs/en/dev/passes/index.md
+index 4312ac8..504fc46 100644
+--- a/docs/en/dev/passes/index.md
++++ b/docs/en/dev/passes/index.md
+@@ -89,11 +89,12 @@ Keep the English and Chinese documentation synchronized.
+ | 51 | [LowerHostTensorCollectives](51-lower_host_tensor_collectives.md) | Rewrites host-level tensor collectives into internal builtin chip dispatches |
+ | 52 | [MaterializeDistTensorCtx](52-materialize_dist_tensor_ctx.md) | Materializes an explicit `CommCtx` parameter and argument per `DistributedTensor` |
+ | 53 | [LegalizeGraphBoundary](53-legalize_graph_boundary.md) | Hoists the boundary scalars a `Graph` body derives out to its call sites, and rejects boundaries the `host_build_graph` runtime could not record |
+-| 54 | [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) | Inserts AUTO `RuntimeScopeStmt` nodes so orchestration codegen emits `SIMPLER_SCOPE` 1:1 |
+-| 55 | [ClassifyIterArgCarry](55-classify_iter_arg_carry.md) | Classifies each orchestration `ForStmt` iter_arg as a trivial alias or a materialised rebind carry |
+-| 56 | [InsertCommFence](56-insert_comm_fence.md) | Marks each publishing write (region `system.cacheinvalid` + `system.fence` locally, fence only for a remote write, whole-GM for an opaque one) and each wait (whole-GM `system.cacheinvalid`); the notify itself gets no marker |
+-| 57 | [MaterializeValidShapeSymbols](57-materialize_valid_shape_symbols.md) | Turns each device-kernel `valid_shape` symbol the kernel cannot bind into a leading `Scalar[INDEX]` parameter, fed the caller's actual valid extent |
+-| 58 | [LowerTileToBuffer](58-lower_tile_to_buffer.md) | Final conversion of selected kernels from planned Tile storage to explicit Buffer operations |
++| 54 | [DeriveTaskPriorityHints](54-derive_task_priority_hints.md) | Derives conservative i1 hints from closed explicit task graphs and scoped calibration |
++| 55 | [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) | Inserts AUTO `RuntimeScopeStmt` nodes so orchestration codegen emits `SIMPLER_SCOPE` 1:1 |
++| 56 | [ClassifyIterArgCarry](56-classify_iter_arg_carry.md) | Classifies each orchestration `ForStmt` iter_arg as a trivial alias or a materialised rebind carry |
++| 57 | [InsertCommFence](57-insert_comm_fence.md) | Marks each publishing write (region `system.cacheinvalid` + `system.fence` locally, fence only for a remote write, whole-GM for an opaque one) and each wait (whole-GM `system.cacheinvalid`); the notify itself gets no marker |
++| 58 | [MaterializeValidShapeSymbols](58-materialize_valid_shape_symbols.md) | Turns each device-kernel `valid_shape` symbol the kernel cannot bind into a leading `Scalar[INDEX]` parameter, fed the caller's actual valid extent |
++| 59 | [LowerTileToBuffer](59-lower_tile_to_buffer.md) | Final conversion of selected kernels from planned Tile storage to explicit Buffer operations |
+ 
+ ## Outside the default pipeline
+ 
+diff --git a/docs/en/user/tasks/01-scopes.md b/docs/en/user/tasks/01-scopes.md
+index bf2b747..2d69590 100644
+--- a/docs/en/user/tasks/01-scopes.md
++++ b/docs/en/user/tasks/01-scopes.md
+@@ -90,4 +90,4 @@ you already know — rather than as a way to fix one inference you disagreed wit
+ - [The dependency model](00-model.md) — what the tracking infers when it is on.
+ - [Declaring an edge](02-submit.md) — `deps=`, which works in either mode.
+ - [Refining the graph](03-tuning.md) — the finer-grained opt-outs that do not cost a whole region.
+-- [MaterializeRuntimeScopes](../../dev/passes/54-materialize_runtime_scopes.md) — how AUTO scopes are placed.
++- [MaterializeRuntimeScopes](../../dev/passes/55-materialize_runtime_scopes.md) — how AUTO scopes are placed.
+diff --git a/docs/zh/dev/codegen/00-pto_codegen.md b/docs/zh/dev/codegen/00-pto_codegen.md
+index 3e46fe4..41dbcd6 100644
+--- a/docs/zh/dev/codegen/00-pto_codegen.md
++++ b/docs/zh/dev/codegen/00-pto_codegen.md
+@@ -138,7 +138,7 @@ Mat 到 Left/Right 的 `buffer.copy` 发射为 `pto.tmov`。
+ 
+ ### 共享原生发射
+ 
+-Tile 与 Buffer 共用[原生元数据和格式化器](../passes/58-lower_tile_to_buffer.md#共享原生发射)。
++Tile 与 Buffer 共用[原生元数据和格式化器](../passes/59-lower_tile_to_buffer.md#共享原生发射)。
+ 
+ ### 类结构
+ 
+diff --git a/docs/zh/dev/codegen/01-orchestration_codegen.md b/docs/zh/dev/codegen/01-orchestration_codegen.md
+index 9d821ad..3b8fa42 100644
+--- a/docs/zh/dev/codegen/01-orchestration_codegen.md
++++ b/docs/zh/dev/codegen/01-orchestration_codegen.md
+@@ -6,7 +6,7 @@
+ 
+ 例如，返回值到参数的追踪（将被调用者返回值映射回 `Out` 参数）是分析工作，应由代码生成之前的 Pass 解决。[`NormalizeReturnOrder`](../passes/30-normalize_return_order.md) pass 现在会在代码生成之前完成此规范化，使编排代码生成可以直接将 `return[i]` 映射到 `out_indices[i]`，无需追踪 `tile.store`/yield 链。
+ 
+-同样，判断一个 `ForStmt` iter_arg 是否需要物化 carry 变量，过去要在循环体上跑别名等价不动点。[`ClassifyIterArgCarry`](../passes/55-classify_iter_arg_carry.md) pass 现在把该判定（以及 TaskId fence 数组的 extent）打在 `ForStmt::attrs_` 上，codegen 直接读 `iter_arg_rebind_<i>` / `iter_arg_array_size_<i>`，不再自行推导。
++同样，判断一个 `ForStmt` iter_arg 是否需要物化 carry 变量，过去要在循环体上跑别名等价不动点。[`ClassifyIterArgCarry`](../passes/56-classify_iter_arg_carry.md) pass 现在把该判定（以及 TaskId fence 数组的 extent）打在 `ForStmt::attrs_` 上，codegen 直接读 `iter_arg_rebind_<i>` / `iter_arg_array_size_<i>`，不再自行推导。
+ 
+ ## 概述
+ 
+@@ -138,7 +138,7 @@ const ChipTensor& tmp = alloc_0.get_ref(0);
+ ### 阶段 6–8：任务提交与控制流
+ 
+ 所有任务提交包裹在顶层 `SIMPLER_SCOPE()` 中。codegen 不再依据 `for` / `if` 结构
+-决定 scope 位置：[MaterializeRuntimeScopes](../passes/54-materialize_runtime_scopes.md)
++决定 scope 位置：[MaterializeRuntimeScopes](../passes/55-materialize_runtime_scopes.md)
+ pass 会向 IR 中插入显式的 AUTO `RuntimeScopeStmt` 节点（函数体以及每个
+ `for` / `if` 体），codegen 从这些节点 1:1 地 emit `SIMPLER_SCOPE`（manual scope
+ 降级为 `SIMPLER_SCOPE(ScopeMode::MANUAL)`）：
+diff --git a/docs/zh/dev/ir/02-types.md b/docs/zh/dev/ir/02-types.md
+index c29eecc..4557be7 100644
+--- a/docs/zh/dev/ir/02-types.md
++++ b/docs/zh/dev/ir/02-types.md
+@@ -93,10 +93,10 @@ Void call 应放在 `EvalStmt` 中，不能绑定变量、用作操作数、放
+ 在构造时即进行校验，通过 `ir.set_call_attrs` 附加属性时也会校验。
+ 
+ 公开 Tile DSL 使用 `TileType`；默认完整 kernel 选择通过
+-[LowerTileToBuffer](../passes/58-lower_tile_to_buffer.md) 转换支持的函数。直接 PTO 代码生成也支持
++[LowerTileToBuffer](../passes/59-lower_tile_to_buffer.md) 转换支持的函数。直接 PTO 代码生成也支持
+ 显式构造的 buffer 程序：一维或二维、稠密 row-major Vec FP16/BF16/FP32/INT32
+ 描述符，以及 `R` 为 8 的倍数、valid 为正静态值的 FP32 列优先 `[R,1]` 描述符，
+-用于 [cast/compare/select 配方](../passes/58-lower_tile_to_buffer.md) 的 UINT8 谓词和 UINT32 工作空间描述符，
++用于 [cast/compare/select 配方](../passes/59-lower_tile_to_buffer.md) 的 UINT8 谓词和 UINT32 工作空间描述符，
+ 标量参数与控制流，以及下文的 buffer 算子。普通 GM 参数支持
+ 物理形状静态、列数大于一的稠密 ND 二维 FP16/BF16/FP32/INT32 Tensor。
+ 算术配方分别施加更窄的 dtype 契约。规范化后的 Tensor
+@@ -173,7 +173,7 @@ destination 并返回 `VoidType`，目前要求所有参数的 Vec buffer 描述
+ 分配操作数；旧 `emit_tile_addr` 标志不能删除或补充 buffer 地址。
+ 动态操作数保留在其词法作用域内，不重建逻辑 `TileType` 或 `MemRef`，
+ 也不运行隐式 tile 分配逻辑。设置 `enable_buffer_ir=True` 后，流水线在发射前通过
+-[LowerTileToBuffer](../passes/58-lower_tile_to_buffer.md) 转换 Tile IR。
++[LowerTileToBuffer](../passes/59-lower_tile_to_buffer.md) 转换 Tile IR。
+ 
+ 静态存储视图 (static storage view) 在同一 Buffer 阶段使用普通 SSA 别名边：
+ 
+diff --git a/docs/zh/dev/language/01-statements.md b/docs/zh/dev/language/01-statements.md
+index 3f2ae59..c85d4ca 100644
+--- a/docs/zh/dev/language/01-statements.md
++++ b/docs/zh/dev/language/01-statements.md
+@@ -114,7 +114,7 @@ for (x,) in pl.while_(init_values=(x_init,)):
+ | `pl.spmd(N, optimizations=[pl.split(MODE)])` | `Spmd(InCore(split=MODE))` | 旧式 split 元数据作用于内层 InCore；混合 kernel 的非 NONE 分片会被拒绝 |
+ | `pl.spmd(N, optimizations=[pl.cross_core_slot(slot_num=N)])` | `Spmd(InCore(slot_num=N))` | 槽位数作用于内层 InCore（两种形式均适用），可与显式 `pl.split_aiv` 区域组合 |
+ | `pl.scope(mode=pl.ScopeMode.MANUAL)` / `pl.manual_scope()` | `Runtime(manual=true)` | orchestrator 的 MANUAL scope——由用户管理任务排序。两种 `auto_scope` 模式下都可用（它是依赖语义选择）。见[手工依赖原语](02-manual_dependencies.md#手工依赖原语) |
+-| `pl.scope()` | `Runtime(manual=false)` | orchestrator 的 AUTO scope（`SIMPLER_SCOPE()`）。手写它需要 `@pl.function(auto_scope=False)`（默认 `auto_scope=True` 下由编译器决定 AUTO 放置）。见 [MaterializeRuntimeScopes](../passes/54-materialize_runtime_scopes.md) |
++| `pl.scope()` | `Runtime(manual=false)` | orchestrator 的 AUTO scope（`SIMPLER_SCOPE()`）。手写它需要 `@pl.function(auto_scope=False)`（默认 `auto_scope=True` 下由编译器决定 AUTO 放置）。见 [MaterializeRuntimeScopes](../passes/55-materialize_runtime_scopes.md) |
+ 
+ `pl.scope(..., name_hint="label")` 和 `pl.manual_scope(name_hint="label")`
+ 接受可选的字符串字面量，默认值为 `""`。print/parse 精确保留该标签，包括空白和转义字符。
+diff --git a/docs/zh/dev/language/05-cache-policy.md b/docs/zh/dev/language/05-cache-policy.md
+index 3108113..9b0ff54 100644
+--- a/docs/zh/dev/language/05-cache-policy.md
++++ b/docs/zh/dev/language/05-cache-policy.md
+@@ -230,7 +230,7 @@ pl.set_cache_policy(b, BYPASS)                 statement, consumed at parse
+   改动已外提 InCore 函数的参数列表。而下游的 pass *会*改：
+   [`InjectGMPipeBuffer`](../passes/27-inject_gm_pipe_buffer.md) 与
+   [`MaterializeDistTensorCtx`](../passes/52-materialize_dist_tensor_ctx.md) 追加参数，
+-  [`MaterializeValidShapeSymbols`](../passes/57-materialize_valid_shape_symbols.md)
++  [`MaterializeValidShapeSymbols`](../passes/58-materialize_valid_shape_symbols.md)
+   则在*前面插入*。这正是 pass 11 转换完成后必须擦除该 attr 的原因。
+ - **kwarg 是 `int` 而不是枚举。** 它沿用 `tile.store` 的 `atomic` kwarg 做法，因此
+   序列化器、反序列化器、`structural_hash` 与 `structural_equal` 都无需新增枚举分支。
+diff --git a/docs/zh/dev/passes/00-pass_manager.md b/docs/zh/dev/passes/00-pass_manager.md
+index 1e0a126..45e0f83 100644
+--- a/docs/zh/dev/passes/00-pass_manager.md
++++ b/docs/zh/dev/passes/00-pass_manager.md
+@@ -160,6 +160,7 @@ struct PassProperties {
+ | LegalizeSpmdLaunches | SSAForm, NoNestedCalls, ReturnParamsExplicit | SSAForm, NoNestedCalls, NormalizedStmtStructure | CallDirectionsResolved, RuntimeScopesMaterialized, IterArgCarryClassified |
+ | DeriveCallDirections | SplitIncoreOrch | CallDirectionsResolved | — |
+ | AutoDeriveTaskDependencies | SplitIncoreOrch, CallDirectionsResolved | CallDirectionsResolved | — |
++| DeriveTaskPriorityHints | SplitIncoreOrch, CallDirectionsResolved | CallDirectionsResolved | — |
+ | ExpandManualPhaseFence | NoNestedCalls, NormalizedStmtStructure, CallDirectionsResolved | NoNestedCalls, NormalizedStmtStructure, CallDirectionsResolved | — |
+ | SynthesizeAllReduceSignals | — | — | — |
+ | MaterializeCommDomainScopes | — | CommDomainScopesMaterialized | — |
+@@ -536,10 +537,11 @@ TMR 的 Graph 函数体随后交给 `InlineFunctions`，HBG 的 Graph 保留给
+ 38. [`MaterializeDistTensorCtx`](52-materialize_dist_tensor_ctx.md)（为 DistributedTensor 参数显式物化 CommCtx 参数/实参）
+ 39. `Simplify`
+ 40. [`LegalizeGraphBoundary`](53-legalize_graph_boundary.md)（把 Graph 体从边界标量派生出来的值上提到调用点，并拒绝 host_build_graph runtime 无法录制的边界；无 Graph 函数的程序为 no-op）
+-41. [`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md)（插入 AUTO RuntimeScopeStmt，使 orchestration codegen 1:1 emit SIMPLER_SCOPE）
+-42. [`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md)（把每个 ForStmt iter_arg 标注为平凡别名 / 重绑定 carry，并为 manual-scope TaskId fence 数组定尺）
+-43. [`InsertCommFence`](56-insert_comm_fence.md)（在每个发布性写入与释放它的 pld.system.notify 之间插入整张 tensor 的 system.cacheinvalid + GM system.fence；跑在所有语句重排 pass 之后，使插入的 op 一路到 codegen 都紧邻其 notify）
+-44. [`MaterializeValidShapeSymbols`](57-materialize_valid_shape_symbols.md)（跑在最后；把设备侧 kernel 无法绑定的 valid_shape 符号转成前置的 Scalar[INDEX] 形参，由调用点传入实际有效范围）
++41. [`DeriveTaskPriorityHints`](54-derive_task_priority_hints.md) (experimental A2/A3 TMR metadata; empty model emits no hints)
++42. [`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md)（插入 AUTO RuntimeScopeStmt，使 orchestration codegen 1:1 emit SIMPLER_SCOPE）
++43. [`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md)（把每个 ForStmt iter_arg 标注为平凡别名 / 重绑定 carry，并为 manual-scope TaskId fence 数组定尺）
++44. [`InsertCommFence`](57-insert_comm_fence.md)（在每个发布性写入与释放它的 pld.system.notify 之间插入整张 tensor 的 system.cacheinvalid + GM system.fence；跑在所有语句重排 pass 之后，使插入的 op 一路到 codegen 都紧邻其 notify）
++45. [`MaterializeValidShapeSymbols`](58-materialize_valid_shape_symbols.md)（跑在最后；把设备侧 kernel 无法绑定的 valid_shape 符号转成前置的 Scalar[INDEX] 形参，由调用点传入实际有效范围）
+ 
+ [`ResolveBackendOpLayouts`](24-resolve_backend_op_layouts.md) 会根据
+ backend 注册的 layout 元数据修复受约束的逐元素 tile 操作。对于当前 PTO
+@@ -599,7 +601,7 @@ print(p.get_produced_properties())   # {SSAForm}
+ - `tests/ut/ir/transforms/test_pass_manager.py` — PassManager 向后兼容性测试
+ - `tests/ut/conftest.py` — 为所有测试启用 BEFORE_AND_AFTER 验证的 autouse fixture
+ 
+-设置 `enable_buffer_ir=True` 时，最终的 [LowerTileToBuffer](58-lower_tile_to_buffer.md)
++设置 `enable_buffer_ir=True` 时，最终的 [LowerTileToBuffer](59-lower_tile_to_buffer.md)
+ 位于 `MaterializeValidShapeSymbols` 之后，将完成规划的设备 Tile 存储转换为经过验证的显式 Buffer 操作。
+ 创建和运行 pass manager 时必须保持该迁移选项一致。
+ 
+@@ -610,4 +612,4 @@ print(p.get_produced_properties())   # {SSAForm}
+ 属性失效。pass 顺序不变。
+ 
+ 默认 Buffer 路径在存储合法化前选择完整支持的 kernel，详见
+-[整函数选择](58-lower_tile_to_buffer.md#默认整函数选择)。
++[整函数选择](59-lower_tile_to_buffer.md#默认整函数选择)。
+diff --git a/docs/zh/dev/passes/10-outline_incore_scopes.md b/docs/zh/dev/passes/10-outline_incore_scopes.md
+index 755c01c..48ccf00 100644
+--- a/docs/zh/dev/passes/10-outline_incore_scopes.md
++++ b/docs/zh/dev/passes/10-outline_incore_scopes.md
+@@ -268,7 +268,7 @@ root 是外层函数的 `InOut` 形参时，把被调函数的 `Out` 重新提
+ 上的 `cache` kwarg 并擦除它为止。参数索引仅在该窗口内有效 —— 后续 pass 既会向参数列表
+ 追加（[`InjectGMPipeBuffer`](27-inject_gm_pipe_buffer.md)、
+ [`MaterializeDistTensorCtx`](52-materialize_dist_tensor_ctx.md)），也会向前插入
+-（[`MaterializeValidShapeSymbols`](57-materialize_valid_shape_symbols.md)）。本 pass 用
++（[`MaterializeValidShapeSymbols`](58-materialize_valid_shape_symbols.md)）。本 pass 用
+ `CHECK_SPAN` 拒绝两类用户错误：声明所指的张量未被作用域 body 捕获（既不读也不写，因而
+ 没有参数承载该策略），以及对 `InferParamDirections` 判定为 `Out` / `InOut` 的参数声明
+ `BYPASS`（对同一 kernel 自己会写的字节做 bypass 读取，是一致性缺陷）。该转换位于共享的
+@@ -400,7 +400,7 @@ return out__rv_v1
+ | 作用域位于函数顶层 | 保持不变——新名字本就在作用域内 |
+ 
+ **代码生成不受影响。** yield 的值是被调函数在其返回的参数上的调用结果，因此
+-[`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md) 会把它归入该 iter_arg 的别名类
++[`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md) 会把它归入该 iter_arg 的别名类
+ （其被写实参规则与 `TupleGetItemExpr` 规则），并将该携带值标记为 **trivial**：
+ iter_arg 与 return_var 都按初值的名字发射。这个携带值是 SSA 记账，而非新缓冲区。
+ 没有它同样不会编译错——编排层张量的每个 SSA 版本都指向同一块 GM 缓冲区——但 def-use
+diff --git a/docs/zh/dev/passes/39-materialize_semantic_aliases.md b/docs/zh/dev/passes/39-materialize_semantic_aliases.md
+index 55ad486..6bfd3a2 100644
+--- a/docs/zh/dev/passes/39-materialize_semantic_aliases.md
++++ b/docs/zh/dev/passes/39-materialize_semantic_aliases.md
+@@ -277,4 +277,4 @@ pipeline-slot 元数据）的变量渲染成同一个 `tile_buf` handle，因此
+ 解决。未选中 kernel 和显式 Off 模式保持原有 Tile 行为。
+ 
+ 默认 Buffer 路径在存储合法化前选择完整支持的 kernel，详见
+-[整函数选择](58-lower_tile_to_buffer.md#默认整函数选择)。
++[整函数选择](59-lower_tile_to_buffer.md#默认整函数选择)。
+diff --git a/docs/zh/dev/passes/53-legalize_graph_boundary.md b/docs/zh/dev/passes/53-legalize_graph_boundary.md
+index 2af6dc4..ad0f381 100644
+--- a/docs/zh/dev/passes/53-legalize_graph_boundary.md
++++ b/docs/zh/dev/passes/53-legalize_graph_boundary.md
+@@ -313,7 +313,7 @@ runtime 中都能直接按类型解码数值。
+ ## 在流水线中的位置
+ 
+ 跑在最后一个 `Simplify` 之后、
+-[`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md) 之前。
++[`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md) 之前。
+ 
+ 这个位置是两边夹出来的。`DeriveCallDirections` 和 `AutoDeriveTaskDependencies`
+ 必须已经跑完，这样实参方向与跨任务边才是已知的；而 `MaterializeRuntimeScopes`
+@@ -346,7 +346,7 @@ verifier 拒绝本 pass 刚刚产出的 IR。
+ ## 另见
+ 
+ - [Pass Manager](00-pass_manager.md) —— 完整流水线顺序
+-- [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) —— 紧随其后运行
++- [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) —— 紧随其后运行
+ 
+ ## Host 控制张量
+ 
+diff --git a/docs/zh/dev/passes/54-derive_task_priority_hints.md b/docs/zh/dev/passes/54-derive_task_priority_hints.md
+new file mode 100644
+index 0000000..613904a
+--- /dev/null
++++ b/docs/zh/dev/passes/54-derive_task_priority_hints.md
+@@ -0,0 +1,70 @@
++# DeriveTaskPriorityHints
++
++面向 A2/A3 TensorMapAndRingBuffer 的实验性 i1 元数据分析。位置在
++`DeriveCallDirections`、`AutoDeriveTaskDependencies`、最后的化简和
++`LegalizeGraphBoundary` 之后，紧邻 `MaterializeRuntimeScopes` 之前。
++
++要求 `SplitIncoreOrch`、`CallDirectionsResolved`，保留
++`CallDirectionsResolved`，不声明“依赖图已完整证明”的新 property。
++只修改调用点元数据，保留依赖、计算 kernel、block 数、sync-start、early
++resolution、predicate 和 Call/Submit 节点类型。
++
++## 模型接口
++
++`passes.TaskPriorityModel` 复制到 `PassContext(task_priority_model=...)`，嵌套
++编译与 profiling context 会传递模型。没有环境开关、全局模型、运行时观测器或
++实时 DFX 输入。空表清除旧提示并不发新提示；HBG 和非 A2/A3 目标保持原状。
++
++`task_priority_cost_key(program, call_like)` 包含设备/wrapper 代码身份、callee、
++block 数、sync 设置、静态 tensor dtype/layout/shape/stride 与字面 scalar 实参。
++动态维度、动态 scalar 和 orchestration callee 返回空 key。标定清单还必须绑定
++compiler、runtime、工具链、设备与计算产物 hash。IR structural hash 只是查表身份，
++不能替代密码学源码指纹。tensor 形状不能证明 `seq_lens` 等内容；内容影响成本时仍需
++工作负载 guard，否则 unknown。
++
++成本表的六个值均为整数纳秒：
++
++```python
++model.costs[key] = [block_L, block_U, joint_span_L, joint_span_U, edge_L, edge_U]
++model.quantum_ns = 20480
++model.domain = 1
++```
++
++joint span 必须在实际 block 数下测量，不能从另一 block 数下的单 block 时间推算。
++MIX 保持整任务标定，不拆通信/barrier。P10/P90 是经验区间，不是实时最坏界。
++
++## 证明边界与区间递推
++
++初版仅证明闭合、直线 MANUAL 区域及其可在本地解析的显式 TaskId：建立定义索引，
++读取用户边和 compiler 边，再逆向做 DAG 动态规划。不从源码顺序猜测依赖。
++AUTO 区域、未解析 TaskId 数组、外部依赖、循环和条件分支均 unknown。
++存在部分 compiler 边不等于 TensorMap hazard 已完整覆盖；40 次重复的 layer
++也不能直接证明循环携带 tail 可写为仿射模板。
++
++`tail(v) = max(edge(v,u) + rank(u))`，
++`rank(v) = joint_span(v) + tail(v)`。分别递推 L/U；后继 unknown 向前传播。
++hint 存储不含自身服务时间的 **tail**，因为 runtime 还会加剩余 block 的服务项，
++避免重复计费。
++
++统一量子下，下界向下、上界向上取整。缺失/非法成本、算术溢出或 tail/block
++字段编码溢出不发 hint，runtime domain 保持零。模型 domain 范围为 1..255。
++sync-start 与 dummy/fence 不发提示。
++
++前驱 delay byte 仅对没有自身前驱的直接 root producer，使用已标定完整 joint span
++上界的最大值；不读运行时时钟，不假设已过去的执行时间。已全部领取的前驱仍可能
++被它自己的前驱 gate 住，因此只要直接前驱有更上游依赖，就把 release wait 视为
++未证明并填 255。前驱成本缺失或编码超界也填 255，保留 early FIFO。
++root span 只是保守经验估计，不是严格 deadline。原有 i1 的 STAGING、身份、
++mask/domain、W32、partial claim 和稳定旋转保护继续生效。
++
++索引与图分析 O(N+E)，有序 Program 查找增加 O(N log N) 项。设备定义身份每次
++pass 只计算一次，不无界展开循环。IR 每个提示调用点保存一个标量编码字符串，
++codegen 校验六个数值，在参数/依赖/launch 元数据之后、提交之前发一次八字节
++`CoreTaskPriorityHint` 赋值。MIX 只发一次；Call/Submit 使用共同派发路径。
++codegen 不承担图分析。
++
++## 当前 workload 限制
++
++初版不能证明 Qwen3-14B 的完整 40 层下游链。桥接提示或从诊断图算出的 rank
++不能计为编译器覆盖。后续扩展必须补充 TaskId 数组/循环携带证明、AUTO 边完整性
++证书与有 guard 的成本 key；这些工作与证明当前版本有端到端收益是两回事。
+diff --git a/docs/zh/dev/passes/54-materialize_runtime_scopes.md b/docs/zh/dev/passes/55-materialize_runtime_scopes.md
+similarity index 98%
+rename from docs/zh/dev/passes/54-materialize_runtime_scopes.md
+rename to docs/zh/dev/passes/55-materialize_runtime_scopes.md
+index 07b02b8..6d330b2 100644
+--- a/docs/zh/dev/passes/54-materialize_runtime_scopes.md
++++ b/docs/zh/dev/passes/55-materialize_runtime_scopes.md
+@@ -38,8 +38,8 @@ parser 直接物化进 IR。这是控制 scope 粒度（ring 隔离）、MANUAL
+ **何时使用**：在 `Default` 策略中紧跟
+ [`LegalizeGraphBoundary`](53-legalize_graph_boundary.md)（它本身跟在最终的
+ `Simplify` 之后）运行，位于
+-[`ClassifyIterArgCarry`](55-classify_iter_arg_carry.md) 与
+-[`InsertCommFence`](56-insert_comm_fence.md) 之前。跑在所有改写型 transform
++[`ClassifyIterArgCarry`](56-classify_iter_arg_carry.md) 与
++[`InsertCommFence`](57-insert_comm_fence.md) 之前。跑在所有改写型 transform
+ 之后意味着它们都无需处理被插入的 scope 包裹。
+ 
+ **作用范围**：修改编排体，即 `Orchestration` 与 `Graph`。Graph 体同样是编排代码，
+diff --git a/docs/zh/dev/passes/55-classify_iter_arg_carry.md b/docs/zh/dev/passes/56-classify_iter_arg_carry.md
+similarity index 97%
+rename from docs/zh/dev/passes/55-classify_iter_arg_carry.md
+rename to docs/zh/dev/passes/56-classify_iter_arg_carry.md
+index 556fa98..e1587d7 100644
+--- a/docs/zh/dev/passes/55-classify_iter_arg_carry.md
++++ b/docs/zh/dev/passes/56-classify_iter_arg_carry.md
+@@ -24,8 +24,8 @@ count；若一个 `Sequential` 循环把该数组穿过内层 `pl.parallel` 向
+ 的 extent。
+ 
+ **何时运行**：在 `Default` 策略中紧跟
+-[`MaterializeRuntimeScopes`](54-materialize_runtime_scopes.md) 之后、
+-[`InsertCommFence`](56-insert_comm_fence.md) 之前运行。跑得这么靠后意味着被分类
++[`MaterializeRuntimeScopes`](55-materialize_runtime_scopes.md) 之后、
++[`InsertCommFence`](57-insert_comm_fence.md) 之前运行。跑得这么靠后意味着被分类
+ 的 IR 与 codegen 实际降级的 IR 完全一致 —— `InsertCommFence` 只会追加 InCore 的
+ fence 算子，不会改动编排体的 `ForStmt` iter_arg。
+ 
+@@ -135,6 +135,6 @@ carry 被强制置为 `rebind`，尺寸取自外层循环的常量 trip count；
+ 
+ ## 参见
+ 
+-- [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) —— 紧邻的前一个 pass
++- [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) —— 紧邻的前一个 pass
+ - [Orchestration codegen](../codegen/01-orchestration_codegen.md) —— 本 plan 的消费者
+ - [Pass manager](00-pass_manager.md)
+diff --git a/docs/zh/dev/passes/56-insert_comm_fence.md b/docs/zh/dev/passes/57-insert_comm_fence.md
+similarity index 100%
+rename from docs/zh/dev/passes/56-insert_comm_fence.md
+rename to docs/zh/dev/passes/57-insert_comm_fence.md
+diff --git a/docs/zh/dev/passes/57-materialize_valid_shape_symbols.md b/docs/zh/dev/passes/58-materialize_valid_shape_symbols.md
+similarity index 100%
+rename from docs/zh/dev/passes/57-materialize_valid_shape_symbols.md
+rename to docs/zh/dev/passes/58-materialize_valid_shape_symbols.md
+diff --git a/docs/zh/dev/passes/58-lower_tile_to_buffer.md b/docs/zh/dev/passes/59-lower_tile_to_buffer.md
+similarity index 100%
+rename from docs/zh/dev/passes/58-lower_tile_to_buffer.md
+rename to docs/zh/dev/passes/59-lower_tile_to_buffer.md
+diff --git a/docs/zh/dev/passes/index.md b/docs/zh/dev/passes/index.md
+index 1728624..1982341 100644
+--- a/docs/zh/dev/passes/index.md
++++ b/docs/zh/dev/passes/index.md
+@@ -83,11 +83,12 @@ PyPTO IR 变换的参考文档，按阅读顺序组织。实际执行顺序请
+ | 51 | [LowerHostTensorCollectives](51-lower_host_tensor_collectives.md) | 把 host 级 tensor 集合通信改写为内部 builtin chip 派发 |
+ | 52 | [MaterializeDistTensorCtx](52-materialize_dist_tensor_ctx.md) | 为每个 `DistributedTensor` 物化显式的 `CommCtx` 参数与实参 |
+ | 53 | [LegalizeGraphBoundary](53-legalize_graph_boundary.md) | 把 `Graph` 函数体内派生的边界标量外提到调用点，并拒绝 `host_build_graph` runtime 无法录制的边界 |
+-| 54 | [MaterializeRuntimeScopes](54-materialize_runtime_scopes.md) | 插入 AUTO `RuntimeScopeStmt` 使编排 codegen 能 1:1 发射 `SIMPLER_SCOPE` |
+-| 55 | [ClassifyIterArgCarry](55-classify_iter_arg_carry.md) | 把编排层 `ForStmt` 的每个 iter_arg 分类为平凡别名或需物化的重绑定携带 |
+-| 56 | [InsertCommFence](56-insert_comm_fence.md) | 为每个发布性写入打标记（本地：region `system.cacheinvalid` + `system.fence`；远端写：仅 fence；opaque 写：whole-GM），并为每个 wait 插入 whole-GM `system.cacheinvalid`；notify 本身不加任何标记 |
+-| 57 | [MaterializeValidShapeSymbols](57-materialize_valid_shape_symbols.md) | 将设备 kernel 中无法绑定的 `valid_shape` 符号转换为前置的 `Scalar[INDEX]` 参数，并传入调用方的实际有效范围 |
+-| 58 | [LowerTileToBuffer](58-lower_tile_to_buffer.md) | 默认将选中 kernel 的已规划 Tile 存储转换为显式 Buffer 操作，其余 kernel 保留 Tile |
++| 54 | [DeriveTaskPriorityHints](54-derive_task_priority_hints.md) | 根据闭合显式任务图与编译作用域标定，保守推导 i1 提示 |
++| 55 | [MaterializeRuntimeScopes](55-materialize_runtime_scopes.md) | 插入 AUTO `RuntimeScopeStmt` 使编排 codegen 能 1:1 发射 `SIMPLER_SCOPE` |
++| 56 | [ClassifyIterArgCarry](56-classify_iter_arg_carry.md) | 把编排层 `ForStmt` 的每个 iter_arg 分类为平凡别名或需物化的重绑定携带 |
++| 57 | [InsertCommFence](57-insert_comm_fence.md) | 为每个发布性写入打标记（本地：region `system.cacheinvalid` + `system.fence`；远端写：仅 fence；opaque 写：whole-GM），并为每个 wait 插入 whole-GM `system.cacheinvalid`；notify 本身不加任何标记 |
++| 58 | [MaterializeValidShapeSymbols](58-materialize_valid_shape_symbols.md) | 将设备 kernel 中无法绑定的 `valid_shape` 符号转换为前置的 `Scalar[INDEX]` 参数，并传入调用方的实际有效范围 |
++| 59 | [LowerTileToBuffer](59-lower_tile_to_buffer.md) | 默认将选中 kernel 的已规划 Tile 存储转换为显式 Buffer 操作，其余 kernel 保留 Tile |
+ 
+ ## 默认流水线之外
+ 
+diff --git a/docs/zh/user/tasks/01-scopes.md b/docs/zh/user/tasks/01-scopes.md
+index 2906101..1b3d044 100644
+--- a/docs/zh/user/tasks/01-scopes.md
++++ b/docs/zh/user/tasks/01-scopes.md
+@@ -73,4 +73,4 @@ OverlapMap 本来会为该区域内每一次 submit 推出的一切 —— 包
+ - [依赖模型](00-model.md) —— 跟踪开启时它会推出什么。
+ - [声明一条边](02-submit.md) —— `deps=`，两种模式下都有效。
+ - [精修依赖图](03-tuning.md) —— 不必付出整个区域代价的细粒度退出方式。
+-- [MaterializeRuntimeScopes](../../dev/passes/54-materialize_runtime_scopes.md) —— AUTO 作用域是怎么放置的。
++- [MaterializeRuntimeScopes](../../dev/passes/55-materialize_runtime_scopes.md) —— AUTO 作用域是怎么放置的。
+diff --git a/include/pypto/ir/transforms/pass_context.h b/include/pypto/ir/transforms/pass_context.h
+index ce1ee53..8d7680f 100644
+--- a/include/pypto/ir/transforms/pass_context.h
++++ b/include/pypto/ir/transforms/pass_context.h
+@@ -22,6 +22,7 @@
+ #include "pypto/core/error.h"
+ #include "pypto/ir/program.h"
+ #include "pypto/ir/transforms/ir_property.h"
++#include "pypto/ir/transforms/task_priority_hints.h"
+ #include "pypto/ir/transforms/utils/hardware_loop_analysis.h"
+ #include "pypto/ir/verifier/diagnostic_check_registry.h"
+ 
+@@ -315,7 +316,7 @@ class PassContext {
+                        MemoryPlanner memory_planner = MemoryPlanner::PyPTO,
+                        bool enable_pypto_l0c_double_buffer = false, RuntimeKind runtime = kDefaultRuntimeKind,
+                        bool enable_buffer_ir = true, bool enable_software_pipeline = false,
+-                       bool report_hardware_loops = false);
++                       bool report_hardware_loops = false, TaskPriorityModel task_priority_model = {});
+ 
+   /**
+    * @brief Push this context onto the thread-local stack
+@@ -391,6 +392,9 @@ class PassContext {
+   /** @brief Whether eligible pipeline loops use explicit software pipelining. */
+   [[nodiscard]] bool GetEnableSoftwarePipeline() const;
+ 
++  /// Immutable, compilation-scoped calibration; an empty table emits no hints.
++  [[nodiscard]] const TaskPriorityModel& GetTaskPriorityModel() const { return task_priority_model_; }
++
+   /**
+    * @brief Get the currently active context (top of thread-local stack)
+    * @return Pointer to current context, or nullptr if none
+@@ -438,6 +442,7 @@ class PassContext {
+   }
+ 
+  private:
++  TaskPriorityModel task_priority_model_;
+   bool report_hardware_loops_ = false;
+   std::vector<HardwareLoopQualification> hardware_loop_reports_;
+   std::vector<PassInstrumentPtr> instruments_;
+diff --git a/include/pypto/ir/transforms/pass_properties.h b/include/pypto/ir/transforms/pass_properties.h
+index aceb9e0..2c14b40 100644
+--- a/include/pypto/ir/transforms/pass_properties.h
++++ b/include/pypto/ir/transforms/pass_properties.h
+@@ -523,6 +523,12 @@ inline const PassProperties kAutoDeriveTaskDependenciesProperties{
+     .required = {IRProperty::SplitIncoreOrch, IRProperty::CallDirectionsResolved},
+     .produced = {IRProperty::CallDirectionsResolved}};
+ 
++// Metadata only: no stronger graph-completeness property is asserted. Unknown
++// regions remain unknown rather than obtaining a misleading "resolved" marker.
++inline const PassProperties kDeriveTaskPriorityHintsProperties{
++    .required = {IRProperty::SplitIncoreOrch, IRProperty::CallDirectionsResolved},
++    .produced = {IRProperty::CallDirectionsResolved}};
++
+ // -- No-op tile.reshape folding pass -----------------------------------------
+ 
+ inline const PassProperties kFoldNoOpReshapeProperties{
+diff --git a/include/pypto/ir/transforms/passes.h b/include/pypto/ir/transforms/passes.h
+index 55eec6f..607c15e 100644
+--- a/include/pypto/ir/transforms/passes.h
++++ b/include/pypto/ir/transforms/passes.h
+@@ -961,6 +961,11 @@ Pass FuseCreateAssembleToSlice();
+  */
+ Pass DeriveCallDirections();
+ 
++/// Derive conservative TMR hints from explicit task edges and PassContext costs.
++/// Unsupported control-flow/shape/costs leave domain zero. Dependencies, launch
++/// settings and compute bodies are never rewritten.
++Pass DeriveTaskPriorityHints();
++
+ /**
+  * @brief Expand profitable manual_scope Array[TASK_ID] fanout deps into
+  *        explicit dependency-only dummy barrier calls.
+diff --git a/include/pypto/ir/transforms/task_priority_hints.h b/include/pypto/ir/transforms/task_priority_hints.h
+new file mode 100644
+index 0000000..31840aa
+--- /dev/null
++++ b/include/pypto/ir/transforms/task_priority_hints.h
+@@ -0,0 +1,47 @@
++/*
++ * Copyright (c) PyPTO Contributors.
++ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
++ * CANN Open Software License Agreement Version 2.0 (the "License").
++ * Please refer to the License for details. You may not use this file except in compliance with the License.
++ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
++ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
++ * See LICENSE in the root of the software repository for the full text of the License.
++ * -----------------------------------------------------------------------------------------------------------
++ */
++#ifndef PYPTO_IR_TRANSFORMS_TASK_PRIORITY_HINTS_H_
++#define PYPTO_IR_TRANSFORMS_TASK_PRIORITY_HINTS_H_
++
++#include <cstdint>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++#include "pypto/ir/expr.h"
++#include "pypto/ir/program.h"
++
++namespace pypto::ir {
++
++// All costs are integer nanoseconds. Each exact key maps to
++// [block L, block U, joint task-span L, joint task-span U, edge L, edge U].
++// Task span is measured at the actual launch size, never reconstructed from
++// block time. This matters for multi-wave and joint AIC/AIV tasks.
++struct TaskPriorityModel {
++  std::unordered_map<std::string, std::vector<int64_t>> costs;
++  int64_t quantum_ns = 20480;
++  int64_t domain = 1;
++};
++
++// Scalar attrs survive serialization and ordinary immutable Call/Submit copies.
++// There are no Var-valued proof attrs for later passes to accidentally stale.
++inline constexpr const char* kTaskPriorityHintAttr = "task_priority_hint";
++
++/// Exact, printable key for static launch arguments. Empty means unsupported.
++/// The program/kernel identity is included; callers must additionally bind the
++/// calibration manifest to runtime, compiler, device and toolchain fingerprints.
++std::string TaskPriorityCostKey(const ProgramPtr& program, const ExprPtr& call_like);
++
++/// Per-function [task sites, closed, loops, branches, AUTO sites, unresolved edges].
++std::unordered_map<std::string, std::vector<int64_t>> TaskPriorityProofSummary(const ProgramPtr& program);
++
++}  // namespace pypto::ir
++#endif
+diff --git a/mkdocs.yml b/mkdocs.yml
+index c5aaa15..c08681e 100644
+--- a/mkdocs.yml
++++ b/mkdocs.yml
+@@ -365,11 +365,12 @@ nav:
+           - en/dev/passes/51-lower_host_tensor_collectives.md
+           - en/dev/passes/52-materialize_dist_tensor_ctx.md
+           - en/dev/passes/53-legalize_graph_boundary.md
+-          - en/dev/passes/54-materialize_runtime_scopes.md
+-          - en/dev/passes/55-classify_iter_arg_carry.md
+-          - en/dev/passes/56-insert_comm_fence.md
+-          - en/dev/passes/57-materialize_valid_shape_symbols.md
+-          - en/dev/passes/58-lower_tile_to_buffer.md
++          - en/dev/passes/54-derive_task_priority_hints.md
++          - en/dev/passes/55-materialize_runtime_scopes.md
++          - en/dev/passes/56-classify_iter_arg_carry.md
++          - en/dev/passes/57-insert_comm_fence.md
++          - en/dev/passes/58-materialize_valid_shape_symbols.md
++          - en/dev/passes/59-lower_tile_to_buffer.md
+           - en/dev/passes/91-utility_passes.md
+           - en/dev/passes/92-diagnostics.md
+           - en/dev/passes/99-verifier.md
+diff --git a/python/bindings/modules/passes.cpp b/python/bindings/modules/passes.cpp
+index 9446762..f4f5bbf 100644
+--- a/python/bindings/modules/passes.cpp
++++ b/python/bindings/modules/passes.cpp
+@@ -15,7 +15,8 @@
+ #include <nanobind/stl/function.h>    // NOLINT(misc-include-cleaner) -- registers std::function casters
+ #include <nanobind/stl/shared_ptr.h>  // NOLINT(misc-include-cleaner) -- registers shared_ptr casters
+ #include <nanobind/stl/string.h>      // NOLINT(misc-include-cleaner) -- registers std::string casters
+-#include <nanobind/stl/vector.h>      // NOLINT(misc-include-cleaner) -- registers std::vector casters
++#include <nanobind/stl/unordered_map.h>
++#include <nanobind/stl/vector.h>  // NOLINT(misc-include-cleaner) -- registers std::vector casters
+ 
+ #include <string>
+ #include <vector>
+@@ -366,6 +367,19 @@ void BindPass(nb::module_& m) {
+       .def(nb::init<DiagnosticCheckSet>(), nb::arg("checks") = DiagnosticCheckRegistry::GetAllChecks(),
+            "Create a diagnostic instrument running the given check set");
+ 
++  nb::class_<TaskPriorityModel>(passes, "TaskPriorityModel")
++      .def(nb::init<>())
++      .def_rw("costs", &TaskPriorityModel::costs,
++              "Exact-key costs in ns: block L/U, joint span L/U, edge L/U")
++      .def_rw("quantum_ns", &TaskPriorityModel::quantum_ns)
++      .def_rw("domain", &TaskPriorityModel::domain);
++  passes.def("task_priority_cost_key", &TaskPriorityCostKey, nb::arg("program"), nb::arg("call_like"),
++             "Static code, launch, dtype/layout/shape and scalar-argument key; empty means unknown");
++  passes.def("task_priority_proof_summary", &TaskPriorityProofSummary, nb::arg("program"),
++             "Per-function [task sites, closed, loops, branches, AUTO sites, unresolved edges]");
++  passes.def("derive_task_priority_hints", &pass::DeriveTaskPriorityHints,
++             "Derive conservative TMR metadata without changing dependencies or launches");
++
+   // PassContext
+   nb::class_<PassContext>(passes, "PassContext",
+                           "Context that holds instruments and pass configuration.\n\n"
+@@ -374,14 +388,14 @@ void BindPass(nb::module_& m) {
+                           "verification and the diagnostic channel (warnings + performance\n"
+                           "hints) for PassPipeline.")
+       .def(nb::init<std::vector<PassInstrumentPtr>, VerificationLevel, DiagnosticPhase, DiagnosticCheckSet,
+-                    MemoryPlanner, bool, RuntimeKind, bool, bool, bool>(),
++                    MemoryPlanner, bool, RuntimeKind, bool, bool, bool, TaskPriorityModel>(),
+            nb::arg("instruments"), nb::arg("verification_level") = VerificationLevel::Basic,
+            nb::arg("diagnostic_phase") = DiagnosticPhase::PrePipeline,
+            nb::arg("disabled_diagnostics") = DiagnosticCheckSet{DiagnosticCheck::UnusedControlFlowResult},
+            nb::arg("memory_planner") = MemoryPlanner::PyPTO,
+            nb::arg("enable_pypto_l0c_double_buffer") = false, nb::arg("runtime") = kDefaultRuntimeKind,
+            nb::arg("enable_buffer_ir") = true, nb::arg("enable_software_pipeline") = false,
+-           nb::arg("report_hardware_loops") = false,
++           nb::arg("report_hardware_loops") = false, nb::arg("task_priority_model") = TaskPriorityModel{},
+            "Create a PassContext with instruments, verification level, diagnostic phase gate, "
+            "optional disabled diagnostic checks, memory planner selection, the stored legacy "
+            "L0C double-buffer compatibility flag, the target Simpler runtime ABI, and default-on "
+@@ -414,6 +428,8 @@ void BindPass(nb::module_& m) {
+       .def("get_enable_pypto_l0c_double_buffer", &PassContext::GetEnablePyptoL0cDoubleBuffer,
+            "Return the stored legacy flag; it does not override the planner's automatic dbC policy")
+       .def("get_runtime", &PassContext::GetRuntime, "Get the target Simpler runtime ABI for this context")
++      .def("get_task_priority_model", &PassContext::GetTaskPriorityModel, nb::rv_policy::copy,
++           "Get a copy of the compilation-scoped priority calibration")
+       .def("get_report_hardware_loops", &PassContext::GetReportHardwareLoops,
+            "Whether optional hardware-loop reports are enabled")
+       .def("get_hardware_loop_profile", &PassContext::GetHardwareLoopProfile,
+diff --git a/python/pypto/ir/compile.py b/python/pypto/ir/compile.py
+index 5d74f44..e90c297 100644
+--- a/python/pypto/ir/compile.py
++++ b/python/pypto/ir/compile.py
+@@ -286,7 +286,16 @@ def _run_pass_pipeline(  # noqa: PLR0913
+         # IR selection enabled for compilations that do not request this opt-in.
+         buffer_ir = not software_pipeline
+     ctx = _passes.PassContext(
+-        instruments, vlevel, dphase, disabled, mplan, dbc_flag, rt, buffer_ir, software_pipeline
++        instruments,
++        vlevel,
++        dphase,
++        disabled,
++        mplan,
++        dbc_flag,
++        rt,
++        buffer_ir,
++        software_pipeline,
++        task_priority_model=outer.get_task_priority_model() if outer else _passes.TaskPriorityModel(),
+     )
+ 
+     if mplan == _passes.MemoryPlanner.PTOAS:
+diff --git a/python/pypto/ir/pass_manager.py b/python/pypto/ir/pass_manager.py
+index 27b0c79..5b3dd53 100644
+--- a/python/pypto/ir/pass_manager.py
++++ b/python/pypto/ir/pass_manager.py
+@@ -291,6 +291,9 @@ class PassManager:
+             # are already known, while scopes are not yet materialised around the
+             # statements it moves.
+             passes.legalize_graph_boundary,
++            # Read the final explicit dependency facts. No rewriting pass may
++            # move a task across this point without recomputing the hint.
++            passes.derive_task_priority_hints,
+             # Insert explicit AUTO RuntimeScopeStmt nodes (function body + for/if
+             # bodies) into Orchestration functions so codegen emits SIMPLER_SCOPE
+             # 1:1 from the IR. Runs after the final Simplify and after every
+@@ -606,6 +609,7 @@ class PassManager:
+             runtime,
+             buffer_ir,
+             software_pipeline,
++            task_priority_model=ctx.get_task_priority_model() if ctx else passes.TaskPriorityModel(),
+         ):
+             try:
+                 return self._pipeline.run(input_ir)
+@@ -662,6 +666,7 @@ class PassManager:
+             runtime,
+             buffer_ir,
+             software_pipeline,
++            task_priority_model=ctx.get_task_priority_model() if ctx else passes.TaskPriorityModel(),
+         ):
+             try:
+                 return self._pipeline.run(input_ir)
+diff --git a/python/pypto/pypto_core/passes.pyi b/python/pypto/pypto_core/passes.pyi
+index 444b4c8..5138e24 100644
+--- a/python/pypto/pypto_core/passes.pyi
++++ b/python/pypto/pypto_core/passes.pyi
+@@ -14,7 +14,15 @@ from types import TracebackType
+ from typing import Any, overload
+ 
+ from pypto.pypto_core.backend import Backend, BackendHandler
+-from pypto.pypto_core.ir import Function, HardwareLoopProfile, HardwareLoopQualification, Program, Span, Stmt
++from pypto.pypto_core.ir import (
++    Expr,
++    Function,
++    HardwareLoopProfile,
++    HardwareLoopQualification,
++    Program,
++    Span,
++    Stmt,
++)
+ 
+ class IRProperty(Enum):
+     """Verifiable IR properties."""
+@@ -292,6 +300,30 @@ class ReportInstrument(PassInstrument):
+         """Path of the directory that holds report files."""
+         ...
+ 
++class TaskPriorityModel:
++    """Exact static launch costs, copied into each compilation context.
++
++    Each entry is [block L/U, joint span L/U, edge L/U] in integer nanoseconds.
++    An empty table or unsupported shape leaves the runtime hint at domain zero.
++    """
++
++    costs: dict[str, list[int]]
++    quantum_ns: int
++    domain: int
++    def __init__(self) -> None: ...
++
++def task_priority_cost_key(program: Program, call_like: Expr) -> str:
++    """Return a static code/launch/type/shape/scalar key, or empty for unknown."""
++    ...
++
++def derive_task_priority_hints() -> Pass:
++    """Derive conservative metadata while preserving dependencies and launches."""
++    ...
++
++def task_priority_proof_summary(program: Program) -> dict[str, list[int]]:
++    """Per-function [task sites, closed, loops, branches, AUTO sites, unresolved edges]."""
++    ...
++
+ class PassContext:
+     """Context that holds instruments and pass configuration.
+ 
+@@ -313,6 +345,7 @@ class PassContext:
+         enable_buffer_ir: bool = True,
+         enable_software_pipeline: bool = False,
+         report_hardware_loops: bool = False,
++        task_priority_model: TaskPriorityModel = ...,
+     ) -> None:
+         """Create a PassContext with instruments and pass configuration (incl. memory planner).
+ 
+@@ -371,6 +404,9 @@ class PassContext:
+         ...
+ 
+     def get_report_hardware_loops(self) -> bool: ...
++    def get_task_priority_model(self) -> TaskPriorityModel:
++        """Return a copy of the context's priority calibration."""
++        ...
+     def get_hardware_loop_profile(self) -> HardwareLoopProfile: ...
+     def get_hardware_loop_reports(self) -> list[HardwareLoopQualification]: ...
+     def get_enable_buffer_ir(self) -> bool:
+@@ -1222,6 +1258,10 @@ __all__ = [
+     "inline_functions",
+     "normalize_stmt_structure",
+     "derive_call_directions",
++    "derive_task_priority_hints",
++    "task_priority_cost_key",
++    "task_priority_proof_summary",
++    "TaskPriorityModel",
+     "auto_derive_task_dependencies",
+     "expand_manual_phase_fence",
+     "NestedCallErrorType",
+diff --git a/src/codegen/orchestration/orchestration_stmt_codegen.h b/src/codegen/orchestration/orchestration_stmt_codegen.h
+index 04ee459..4d9c719 100644
+--- a/src/codegen/orchestration/orchestration_stmt_codegen.h
++++ b/src/codegen/orchestration/orchestration_stmt_codegen.h
+@@ -297,6 +297,7 @@ class OrchestrationStmtCodegen : public CodegenBase {
+   void EmitLaunchSpec(const std::string& task_var, const ir::ExprPtr& core_num_expr, bool sync_start);
+ 
+   void EmitEarlyResolveHint(const std::string& task_var, const ir::CallPtr& call);
++  void EmitTaskPriorityHint(const std::string& task_var, const ir::CallPtr& call, bool sync_start);
+ 
+   // Selective device timing (pl.submit(..., timing_slot=N)). The runtime folds
+   // every task tagged with a slot into one device-domain dispatch-to-finish span.
+diff --git a/src/codegen/orchestration/orchestration_task_dispatch.cpp b/src/codegen/orchestration/orchestration_task_dispatch.cpp
+index 82bd1d6..d624b40 100644
+--- a/src/codegen/orchestration/orchestration_task_dispatch.cpp
++++ b/src/codegen/orchestration/orchestration_task_dispatch.cpp
+@@ -39,6 +39,7 @@
+ #include "pypto/ir/op_registry.h"
+ #include "pypto/ir/pipe.h"
+ #include "pypto/ir/scalar_expr.h"
++#include "pypto/ir/transforms/task_priority_hints.h"
+ #include "pypto/ir/transforms/utils/alloc_batching.h"
+ #include "pypto/ir/transforms/utils/return_lineage_utils.h"
+ #include "pypto/ir/transforms/utils/wrapper_call_utils.h"
+@@ -124,9 +125,32 @@ void OrchestrationStmtCodegen::TaskDispatchPlan::Emit(OrchestrationStmtCodegen&
+   for (const auto& line : pre_lines) {
+     cg.EmitIndentedLine(line);
+   }
++  cg.EmitTaskPriorityHint(task_var, call, launch_sync_start);
+   cg.EmitTaskSubmitAndBind(submit_expr, capture_outputs);
+ }
+ 
++void OrchestrationStmtCodegen::EmitTaskPriorityHint(const std::string& task_var, const CallPtr& call,
++                                                    bool sync_start) {
++  if (sync_start || call->GetAttr<bool>(kAttrDummyTask, false) || !call->HasAttr(kTaskPriorityHintAttr))
++    return;
++  const auto encoded = call->GetAttr<std::string>(kTaskPriorityHintAttr);
++  std::istringstream input(encoded);
++  std::vector<int64_t> fields;
++  std::string token;
++  while (std::getline(input, token, ',')) {
++    CHECK(!token.empty() && token.size() <= 5 && std::all_of(token.begin(), token.end(), [](unsigned char c) {
++      return std::isdigit(c);
++    })) << "Malformed compiler task priority hint";
++    fields.push_back(std::stoll(token));
++  }
++  CHECK(fields.size() == 6 && fields[0] <= fields[1] && fields[1] <= 65535 && fields[2] <= fields[3] &&
++        fields[3] <= 255 && fields[4] <= 255 && fields[5] > 0 && fields[5] <= 255)
++      << "Out-of-range compiler task priority hint";
++  // Emit once per task, including MIX. Launch/dependencies have already been
++  // emitted; no hint may alter their ordering, admission or early-dispatch rail.
++  EmitIndentedLine(task_var + ".priority_hint = CoreTaskPriorityHint{" + encoded + "};");
++}
++
+ // Map an IR ArgDirection directly to the runtime Arg::add_* method name.
+ // ArgDirection is the single source of truth for codegen.
+ const char* OrchestrationStmtCodegen::ArgDirectionToMethodName(ArgDirection dir) {
+diff --git a/src/ir/transforms/derive_task_priority_hints_pass.cpp b/src/ir/transforms/derive_task_priority_hints_pass.cpp
+new file mode 100644
+index 0000000..b625e09
+--- /dev/null
++++ b/src/ir/transforms/derive_task_priority_hints_pass.cpp
+@@ -0,0 +1,375 @@
++/*
++ * Copyright (c) PyPTO Contributors.
++ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
++ * CANN Open Software License Agreement Version 2.0 (the "License").
++ * Please refer to the License for details. You may not use this file except in compliance with the License.
++ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
++ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
++ * See LICENSE in the root of the software repository for the full text of the License.
++ * -----------------------------------------------------------------------------------------------------------
++ */
++
++#include <algorithm>
++#include <any>
++#include <limits>
++#include <memory>
++#include <sstream>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++#include "pypto/backend/ascend/ascend_target_spec.h"
++#include "pypto/backend/common/backend.h"
++#include "pypto/core/hash.h"
++#include "pypto/core/logging.h"
++#include "pypto/ir/function.h"
++#include "pypto/ir/kind_traits.h"
++#include "pypto/ir/scalar_expr.h"
++#include "pypto/ir/stmt.h"
++#include "pypto/ir/transforms/base/mutator.h"
++#include "pypto/ir/transforms/base/visitor.h"
++#include "pypto/ir/transforms/pass_context.h"
++#include "pypto/ir/transforms/pass_properties.h"
++#include "pypto/ir/transforms/passes.h"
++#include "pypto/ir/transforms/printer.h"
++#include "pypto/ir/transforms/structural_comparison.h"
++#include "pypto/ir/transforms/task_priority_hints.h"
++#include "pypto/ir/transforms/utils/attrs.h"
++#include "pypto/ir/transforms/utils/op_predicates.h"
++#include "pypto/ir/type.h"
++
++namespace pypto::ir {
++namespace {
++
++CallPtr CallView(const ExprPtr& expr) {
++  if (auto call = As<Call>(expr)) return call;
++  if (auto submit = As<Submit>(expr)) return SubmitToCallView(submit);
++  return nullptr;
++}
++
++// Cache once per pass, not once per launch. Including all device/wrapper
++// definitions also invalidates a Group/Spmd cost when its inner kernel changes.
++// This hash is a lookup identity, not a cryptographic provenance attestation.
++uint64_t KernelIdentity(const ProgramPtr& program) {
++  std::vector<FunctionPtr> kernels;
++  for (const auto& [_, func] : program->functions_) {
++    if (!IsOrchestrationLike(func->func_type_)) kernels.push_back(func);
++  }
++  std::sort(kernels.begin(), kernels.end(),
++            [](const FunctionPtr& a, const FunctionPtr& b) { return a->name_ < b->name_; });
++  uint64_t hash = 0;
++  for (const auto& func : kernels) hash = hash_combine(hash, structural_hash(func, true));
++  return hash;
++}
++
++bool StaticExtents(const std::vector<ExprPtr>& values) {
++  return std::all_of(values.begin(), values.end(), [](const ExprPtr& value) {
++    const auto dim = As<ConstInt>(value);
++    return dim && dim->value_ >= 0;
++  });
++}
++
++std::string CostKey(const ProgramPtr& program, const CallPtr& call, uint64_t identity) {
++  if (!call) return {};
++  const auto callee = program->GetFunction(call->op_->name_);
++  if (!callee || IsOrchestrationLike(callee->func_type_)) return {};
++  const auto count_expr =
++      call->GetAttr<ExprPtr>(kAttrCoreNum, callee->GetAttr<ExprPtr>(kAttrCoreNum, nullptr));
++  const auto count = As<ConstInt>(count_expr);
++  if (count_expr && (!count || count->value_ <= 0)) return {};
++  std::ostringstream key;
++  key << "i1-v1/" << identity << '/' << call->op_->name_ << "/B=" << (count ? count->value_ : 1)
++      << "/sync=" << call->GetAttr<bool>(kAttrSyncStart, callee->GetAttr<bool>(kAttrSyncStart, false));
++  for (const auto& arg : call->args_) {
++    key << '|';
++    if (auto tensor = As<TensorType>(arg->GetType())) {
++      if (!AsVarLike(arg)) return {};  // Nested computation is not a launch binding.
++      if (!StaticExtents(tensor->shape_)) return {};
++      key << tensor->dtype_.ToString();
++      for (const auto& dim : tensor->shape_) key << ',' << As<ConstInt>(dim)->value_;
++      if (tensor->tensor_view_) {
++        const auto& view = *tensor->tensor_view_;
++        if (!StaticExtents(view.stride) || !StaticExtents(view.valid_shape)) return {};
++        key << "/layout=" << static_cast<int>(view.layout) << "/pad=" << static_cast<int>(view.pad);
++        for (const auto& stride : view.stride) key << ':' << As<ConstInt>(stride)->value_;
++        key << "/valid";
++        for (const auto& dim : view.valid_shape) key << ':' << As<ConstInt>(dim)->value_;
++      } else {
++        key << "/packed-ND";
++      }
++    } else if (As<ConstInt>(arg) || As<ConstFloat>(arg) || As<ConstBool>(arg)) {
++      key << PythonPrint(arg) << ':' << PythonPrint(arg->GetType());
++    } else {
++      // A tensor's shape cannot prove a scalar argument's value. In particular
++      // seq_lens contents are not a static seq=3500 guard.
++      return {};
++    }
++  }
++  return key.str();
++}
++
++struct Task {
++  ExprPtr expr;
++  CallPtr call;
++  std::vector<size_t> successors;
++  std::vector<size_t> predecessors;
++};
++
++// First collect definitions and edges; never infer an edge from source order.
++// A straight-line, closed MANUAL task region has no additional TensorMap
++// dependencies. AUTO regions and unproved loop/branch carries are deliberately
++// not certified by this initial proof engine. An empty compiler-edge vector
++// alone is NOT evidence that TensorMap has no remaining edges.
++class GraphCollector : public IRVisitor {
++ public:
++  std::vector<Task> tasks;
++  std::unordered_map<const Var*, size_t> producers;
++  bool closed = true;
++  int64_t loops = 0, branches = 0, auto_tasks = 0, unresolved_edges = 0;
++
++ protected:
++  void VisitStmt_(const RuntimeScopeStmtPtr& op) override {
++    const bool previous = manual_;
++    manual_ = op->manual_;
++    IRVisitor::VisitStmt_(op);
++    manual_ = previous;
++  }
++  void VisitStmt_(const ForStmtPtr& op) override {
++    ++loops;
++    closed = false;
++    IRVisitor::VisitStmt_(op);
++  }
++  void VisitStmt_(const WhileStmtPtr& op) override {
++    ++loops;
++    closed = false;
++    IRVisitor::VisitStmt_(op);
++  }
++  void VisitStmt_(const IfStmtPtr& op) override {
++    ++branches;
++    closed = false;
++    IRVisitor::VisitStmt_(op);
++  }
++  void VisitStmt_(const AssignStmtPtr& op) override {
++    const size_t before = tasks.size();
++    IRVisitor::VisitStmt_(op);
++    if (tasks.size() == before + 1 && CallView(op->value_)) {
++      producers[op->var_.get()] = before;
++    } else if (auto get = As<TupleGetItemExpr>(op->value_)) {
++      if (auto var = AsVarLike(get->tuple_)) {
++        const auto it = producers.find(var.get());
++        if (it != producers.end()) producers[op->var_.get()] = it->second;
++      }
++    } else if (auto var = AsVarLike(op->value_)) {
++      const auto it = producers.find(var.get());
++      if (it != producers.end()) producers[op->var_.get()] = it->second;
++    }
++  }
++  void VisitExpr_(const CallPtr& op) override {
++    Record(op, op);
++    ++call_depth_;
++    IRVisitor::VisitExpr_(op);
++    --call_depth_;
++  }
++  void VisitExpr_(const SubmitPtr& op) override {
++    Record(op, SubmitToCallView(op));
++    ++call_depth_;
++    IRVisitor::VisitExpr_(op);
++    --call_depth_;
++  }
++
++ private:
++  bool manual_ = false;
++  int call_depth_ = 0;
++  void Record(const ExprPtr& expr, const CallPtr& call) {
++    if (op_predicates::IsBuiltinOp(call->op_->name_) && !call->GetAttr<bool>(kAttrDummyTask, false)) return;
++    if (call_depth_ != 0) closed = false;
++    if (!manual_) {
++      closed = false;
++      ++auto_tasks;
++    }
++    tasks.push_back({expr, call, {}, {}});
++  }
++};
++
++bool AddCosts(int64_t a, int64_t b, int64_t* result) {
++  if (a < 0 || b < 0 || a > std::numeric_limits<int64_t>::max() - b) return false;
++  *result = a + b;
++  return true;
++}
++
++bool ValidCost(const std::vector<int64_t>& value) {
++  if (value.size() != 6) return false;
++  for (size_t i = 0; i < value.size(); i += 2) {
++    if (value[i] < 0 || value[i] > value[i + 1]) return false;
++  }
++  return true;
++}
++
++// Each hint is a scalar string to retain printer/parser round-trip support.
++// Its fields are compiler-owned encoded integers, never arbitrary C++ text.
++class HintWriter : public IRMutator {
++ public:
++  std::unordered_map<const Expr*, std::string> hints;
++
++ protected:
++  ExprPtr VisitExpr_(const CallPtr& op) override {
++    const auto call = As<Call>(IRMutator::VisitExpr_(op));
++    auto attrs = StripAttr(call->attrs_, kTaskPriorityHintAttr);
++    auto it = hints.find(op.get());
++    if (it != hints.end()) attrs.emplace_back(kTaskPriorityHintAttr, it->second);
++    return std::make_shared<Call>(call->op_, call->args_, call->kwargs_, std::move(attrs), call->GetType(),
++                                  call->span_);
++  }
++  ExprPtr VisitExpr_(const SubmitPtr& op) override {
++    const auto submit = As<Submit>(IRMutator::VisitExpr_(op));
++    auto attrs = StripAttr(submit->attrs_, kTaskPriorityHintAttr);
++    auto it = hints.find(op.get());
++    if (it != hints.end()) attrs.emplace_back(kTaskPriorityHintAttr, it->second);
++    return std::make_shared<Submit>(submit->op_, submit->args_, submit->deps_, submit->kwargs_,
++                                    std::move(attrs), submit->GetType(), submit->span_, submit->core_num_,
++                                    submit->sync_start_, submit->allow_early_resolve_, submit->predicate_);
++  }
++};
++
++void ResolveEdges(GraphCollector& graph) {
++  // O(N+E) after indexing definitions. Unresolved external dependencies or
++  // backedges invalidate this graph, rather than pretending they are leaves.
++  for (size_t i = 0; i < graph.tasks.size(); ++i) {
++    const auto& call = graph.tasks[i].call;
++    for (const auto* key : {kAttrManualDepEdges, kAttrCompilerManualDepEdges}) {
++      for (const auto& dep : call->GetAttr<std::vector<VarPtr>>(key, {})) {
++        const auto it = graph.producers.find(dep.get());
++        if (it == graph.producers.end() || it->second >= i) {
++          graph.closed = false;
++          ++graph.unresolved_edges;
++        } else {
++          graph.tasks[it->second].successors.push_back(i);
++          graph.tasks[i].predecessors.push_back(it->second);
++        }
++      }
++    }
++  }
++}
++
++void Derive(const ProgramPtr& program, const TaskPriorityModel& model, uint64_t identity,
++            GraphCollector& graph, HintWriter& writer) {
++  ResolveEdges(graph);
++  if (!graph.closed || model.costs.empty()) return;
++  const size_t n = graph.tasks.size();
++  std::vector<const std::vector<int64_t>*> costs(n, nullptr);
++  for (size_t i = 0; i < n; ++i) {
++    const auto key = CostKey(program, graph.tasks[i].call, identity);
++    if (key.empty()) continue;
++    const auto it = model.costs.find(key);
++    if (it != model.costs.end() && ValidCost(it->second)) costs[i] = &it->second;
++  }
++  std::vector<bool> known(n, false);
++  std::vector<int64_t> rank_l(n, 0), rank_u(n, 0);
++  for (size_t j = n; j > 0; --j) {
++    const size_t i = j - 1;
++    const auto& task = graph.tasks[i];
++    if (!costs[i]) continue;
++    const auto& c = *costs[i];
++    int64_t tail_l = 0, tail_u = 0;
++    bool complete = true;
++    for (const auto successor : task.successors) {
++      int64_t l = 0, u = 0;
++      if (!known[successor] || !AddCosts(c[4], rank_l[successor], &l) ||
++          !AddCosts(c[5], rank_u[successor], &u)) {
++        complete = false;
++        break;
++      }
++      tail_l = std::max(tail_l, l);
++      tail_u = std::max(tail_u, u);
++    }
++    if (!complete || !AddCosts(c[2], tail_l, &rank_l[i]) || !AddCosts(c[3], tail_u, &rank_u[i])) continue;
++    known[i] = true;
++    const auto callee = program->GetFunction(task.call->op_->name_);
++    if (task.call->GetAttr<bool>(kAttrSyncStart, callee->GetAttr<bool>(kAttrSyncStart, false)) ||
++        task.call->GetAttr<bool>(kAttrDummyTask, false))
++      continue;
++    // The runtime adds the remaining-block service term. Emitting rank here
++    // would double-count this task's service; emit successor tail only.
++    const int64_t q = model.quantum_ns;
++    const auto ceil_q = [q](int64_t v) { return v / q + (v % q != 0); };
++    // Fully claimed does not prove that a producer has started: it may itself
++    // still be gated on another producer. Only root producers have no such
++    // unresolved release wait. For them use the full joint span, without
++    // subtracting an unavailable start time. This remains a statistical
++    // estimate, not a hard deadline. Chained/missing/unencodable producer
++    // release costs retain 255 and the existing early FIFO guard.
++    int64_t delay = 0;
++    for (const auto predecessor : task.predecessors) {
++      if (!costs[predecessor] || !graph.tasks[predecessor].predecessors.empty()) {
++        delay = 255;
++        break;
++      }
++      delay = std::max(delay, std::min<int64_t>(255, ceil_q((*costs[predecessor])[3])));
++    }
++    const std::vector<int64_t> fields{tail_l / q,   ceil_q(tail_u), c[0] / q,
++                                      ceil_q(c[1]), delay,          model.domain};
++    if (fields[1] > 65535 || fields[3] > 255) continue;
++    std::ostringstream encoded;
++    for (size_t k = 0; k < fields.size(); ++k) {
++      if (k) encoded << ',';
++      encoded << fields[k];
++    }
++    writer.hints[task.expr.get()] = encoded.str();
++  }
++}
++}  // namespace
++
++std::string TaskPriorityCostKey(const ProgramPtr& program, const ExprPtr& call_like) {
++  return program ? CostKey(program, CallView(call_like), KernelIdentity(program)) : std::string{};
++}
++
++std::unordered_map<std::string, std::vector<int64_t>> TaskPriorityProofSummary(const ProgramPtr& program) {
++  std::unordered_map<std::string, std::vector<int64_t>> reports;
++  if (!program) return reports;
++  for (const auto& [_, func] : program->functions_) {
++    if (!IsOrchestrationLike(func->func_type_)) continue;
++    GraphCollector graph;
++    graph.VisitStmt(func->body_);
++    ResolveEdges(graph);
++    reports[func->name_] = {static_cast<int64_t>(graph.tasks.size()),
++                            graph.closed ? 1 : 0,
++                            graph.loops,
++                            graph.branches,
++                            graph.auto_tasks,
++                            graph.unresolved_edges};
++  }
++  return reports;
++}
++
++namespace pass {
++Pass DeriveTaskPriorityHints() {
++  auto transform = [](const ProgramPtr& program) -> ProgramPtr {
++    auto* ctx = PassContext::Current();
++    if (!program || !ctx || ctx->GetRuntime() != RuntimeKind::TensorMapAndRingBuffer) return program;
++    const auto* backend = ctx->TryGetBackend();
++    const auto* spec = backend ? backend->GetExtension<backend::AscendTargetSpec>() : nullptr;
++    if (!spec || spec->toolchain.pto_target_arch != "a2a3") return program;
++    const auto& model = ctx->GetTaskPriorityModel();
++    CHECK(model.quantum_ns > 0 && model.domain > 0 && model.domain <= 255)
++        << "Task priority requires a positive quantum and domain in [1,255]";
++    auto functions = program->functions_;
++    const auto identity = model.costs.empty() ? 0 : KernelIdentity(program);
++    for (auto& [_, func] : functions) {
++      if (!IsOrchestrationLike(func->func_type_)) continue;
++      GraphCollector graph;
++      graph.VisitStmt(func->body_);
++      HintWriter writer;
++      Derive(program, model, identity, graph, writer);
++      auto body = writer.VisitStmt(func->body_);
++      func =
++          std::make_shared<Function>(func->name_, func->params_, func->param_directions_, func->return_types_,
++                                     body, func->span_, func->func_type_, func->level_, func->role_,
++                                     func->attrs_, func->requires_runtime_binding_, func->ir_stage_);
++    }
++    return std::make_shared<Program>(std::move(functions), program->name_, program->span_);
++  };
++  return CreateProgramPass(transform, "DeriveTaskPriorityHints", kDeriveTaskPriorityHintsProperties);
++}
++}  // namespace pass
++}  // namespace pypto::ir
+diff --git a/src/ir/transforms/pass_context.cpp b/src/ir/transforms/pass_context.cpp
+index b77607b..954ade9 100644
+--- a/src/ir/transforms/pass_context.cpp
++++ b/src/ir/transforms/pass_context.cpp
+@@ -310,8 +310,9 @@ PassContext::PassContext(std::vector<PassInstrumentPtr> instruments, Verificatio
+                          DiagnosticPhase diagnostic_phase, DiagnosticCheckSet disabled_diagnostics,
+                          MemoryPlanner memory_planner, bool enable_pypto_l0c_double_buffer,
+                          RuntimeKind runtime, bool enable_buffer_ir, bool enable_software_pipeline,
+-                         bool report_hardware_loops)
+-    : report_hardware_loops_(report_hardware_loops),
++                         bool report_hardware_loops, TaskPriorityModel task_priority_model)
++    : task_priority_model_(std::move(task_priority_model)),
++      report_hardware_loops_(report_hardware_loops),
+       instruments_(std::move(instruments)),
+       verification_level_(verification_level),
+       diagnostic_phase_(diagnostic_phase),
+diff --git a/tests/ut/ir/transforms/test_derive_task_priority_hints.py b/tests/ut/ir/transforms/test_derive_task_priority_hints.py
+new file mode 100644
+index 0000000..9e442b4
+--- /dev/null
++++ b/tests/ut/ir/transforms/test_derive_task_priority_hints.py
+@@ -0,0 +1,308 @@
++# Copyright (c) PyPTO Contributors.
++# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
++# CANN Open Software License Agreement Version 2.0 (the "License").
++# Please refer to the License for details. You may not use this file except in compliance with the License.
++# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
++# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
++# See LICENSE in the root of the software repository for the full text of the License.
++# -----------------------------------------------------------------------------------------------------------
++"""Conservative interval ranks and preservation of the task-launch protocol."""
++
++import pypto.language as pl
++import pytest
++from pypto import backend, codegen, ir, passes
++from pypto.backend import BackendType
++from pypto.ir.pass_manager import OptimizationStrategy, PassManager
++
++
++def calls(program):
++    result = []
++
++    class Collector(ir.IRVisitor):
++        def visit_call(self, op):
++            if op.op.name in ("first", "second"):
++                result.append(op)
++            super().visit_call(op)
++
++        def visit_submit(self, op):
++            if op.op.name in ("first", "second"):
++                result.append(op)
++            super().visit_submit(op)
++
++    Collector().visit_program(program)
++    return result
++
++
++@pytest.fixture(autouse=True)
++def target():
++    backend.reset_for_testing()
++    backend.set_backend_type(BackendType.Ascend910)
++    yield
++    backend.reset_for_testing()
++
++
++@pytest.fixture
++def chain():
++    @pl.program
++    class Before:
++        @pl.function(type=pl.FunctionType.AIC)
++        def first(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.AIV)
++        def second(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.Orchestration)
++        def main(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            with pl.manual_scope():
++                y, t1 = pl.spmd_submit(self.first, x, core_num=192)
++                z, _ = pl.spmd_submit(self.second, y, deps=[t1], core_num=24)
++            return z
++
++    return passes.derive_call_directions()(Before)
++
++
++def model_for(program):
++    model = passes.TaskPriorityModel()
++    model.quantum_ns = 10
++    model.costs = {
++        passes.task_priority_cost_key(program, call): [10, 20, 80, 100, 0, 10] for call in calls(program)
++    }
++    assert "" not in model.costs
++    return model
++
++
++def derive(program, model):
++    with passes.PassContext([], task_priority_model=model):
++        return passes.derive_task_priority_hints()(program)
++
++
++def hints(program):
++    return [call.attrs.get("task_priority_hint") for call in calls(program)]
++
++
++def test_joint_span_tail_and_preserve_submit(chain):
++    # Successor span is 80..100 ns at B=24; it must not become B=192's
++    # service cost. Nor may the producer's own 80..100 ns be counted twice.
++    model = model_for(chain)
++    assert passes.task_priority_proof_summary(chain)["main"] == [2, 1, 0, 0, 0, 0]
++    after = derive(chain, model)
++    assert hints(after) == ["8,11,1,2,0,1", "0,0,1,2,10,1"]
++    before_calls, after_calls = calls(chain), calls(after)
++    for before, result in zip(before_calls, after_calls, strict=True):
++        assert isinstance(result, ir.Submit)
++        assert result.core_num.value == before.core_num.value
++        assert result.sync_start == before.sync_start
++        assert result.allow_early_resolve == before.allow_early_resolve
++        assert list(result.deps) == list(before.deps)
++        assert list(result.args) == list(before.args)
++    # Removing derived metadata through an empty model restores exactly the
++    # original IR and prevents stale annotations surviving recalibration.
++    ir.assert_structural_equal(derive(after, passes.TaskPriorityModel()), chain)
++
++
++def test_missing_successor_propagates_unknown(chain):
++    model = model_for(chain)
++    model.costs = {passes.task_priority_cost_key(chain, calls(chain)[0]): [10, 20, 80, 100, 0, 10]}
++    assert hints(derive(chain, model)) == [None, None]
++
++
++@pytest.mark.parametrize("cost", [[2, 1, 1, 2, 0, 0], [0, 1, -1, 2, 0, 0], [1, 2], [1, 2560, 1, 2, 0, 0]])
++def test_invalid_or_unencodable_cost_is_unknown(chain, cost):
++    model = model_for(chain)
++    model.costs = {key: cost for key in model.costs}
++    assert hints(derive(chain, model)) == [None, None]
++
++
++def test_tail_overflow_does_not_wrap(chain):
++    model = model_for(chain)
++    model.costs = {key: [10, 20, 655360, 655370, 0, 0] for key in model.costs}
++    assert hints(derive(chain, model)) == [None, "0,0,1,2,255,1"]
++
++
++@pytest.mark.parametrize("quantum,domain", [(0, 1), (-1, 1), (10, 0), (10, 256)])
++def test_invalid_domain_or_quantum_rejected(chain, quantum, domain):
++    model = model_for(chain)
++    model.quantum_ns, model.domain = quantum, domain
++    with pytest.raises(ValueError, match="positive quantum"):
++        derive(chain, model)
++
++
++def test_context_copies_model_and_restores_outer(chain):
++    model = model_for(chain)
++    with passes.PassContext([], task_priority_model=model) as outer:
++        model.costs = {}
++        assert outer.get_task_priority_model().costs
++        snapshot = outer.get_task_priority_model()
++        snapshot.costs = {}
++        assert outer.get_task_priority_model().costs
++        assert hints(passes.derive_task_priority_hints()(chain))[0] is not None
++        with passes.PassContext([]):
++            assert hints(passes.derive_task_priority_hints()(chain)) == [None, None]
++        assert passes.PassContext.current() is outer
++
++
++@pytest.mark.parametrize("target_type", [BackendType.Ascend950])
++def test_other_backend_untouched(chain, target_type):
++    model = model_for(chain)
++    backend.reset_for_testing()
++    backend.set_backend_type(target_type)
++    ir.assert_structural_equal(derive(chain, model), chain)
++
++
++def test_hbg_untouched(chain):
++    model = model_for(chain)
++    with passes.PassContext([], runtime=passes.RuntimeKind.HOST_BUILD_GRAPH, task_priority_model=model):
++        ir.assert_structural_equal(passes.derive_task_priority_hints()(chain), chain)
++
++
++def test_plain_call_and_sync_submit():
++    @pl.program
++    class Before:
++        @pl.function(type=pl.FunctionType.AIC)
++        def first(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.Orchestration)
++        def main(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            with pl.manual_scope():
++                y = self.first(x)
++                z, _ = pl.spmd_submit(self.first, y, core_num=24, sync_start=True)
++            return z
++
++    before = passes.derive_call_directions()(Before)
++    after = derive(before, model_for(before))
++    assert isinstance(calls(after)[0], ir.Call)
++    assert hints(after) == ["0,0,1,2,0,1", None]
++
++
++def test_unproved_loop_carry_is_unknown():
++    @pl.program
++    class Before:
++        @pl.function(type=pl.FunctionType.AIC)
++        def first(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.Orchestration)
++        def main(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            with pl.manual_scope():
++                for layer in pl.range(40):
++                    x, _ = pl.submit(self.first, x)
++            return x
++
++    before = passes.derive_call_directions()(Before)
++    assert passes.task_priority_proof_summary(before)["main"][1:3] == [0, 1]
++    ir.assert_structural_equal(derive(before, model_for(before)), before)
++
++
++def test_codegen_only_adds_pre_submit_hint_assignments(chain):
++    model = model_for(chain)
++    after = derive(chain, model)
++
++    def emit(program):
++        program = passes.normalize_return_order()(program)
++        program = passes.materialize_runtime_scopes()(program)
++        program = passes.classify_iter_arg_carry()(program)
++        func = program.get_function("main")
++        return codegen.generate_orchestration(program, func).code
++
++    native, hinted = emit(chain), emit(after)
++    hint_lines = [line for line in hinted.splitlines() if ".priority_hint = " in line]
++    assert len(hint_lines) == 2
++    assert "CoreTaskPriorityHint{8,11,1,2,0,1}" in hint_lines[0]
++    assert "CoreTaskPriorityHint{0,0,1,2,10,1}" in hint_lines[1]
++    assert "\n".join(
++        line for line in hinted.splitlines() if ".priority_hint = " not in line
++    ) == native.rstrip("\n")
++    for line in hint_lines:
++        task = line.strip().split(".priority_hint")[0]
++        assert hinted.index(line) < hinted.index(f", {task})")
++
++
++def test_chained_producer_release_delay_stays_unknown():
++    @pl.program
++    class Before:
++        @pl.function(type=pl.FunctionType.AIC)
++        def first(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.Orchestration)
++        def main(self, x: pl.Tensor[[16, 128], pl.FP32]) -> pl.Tensor[[16, 128], pl.FP32]:
++            with pl.manual_scope():
++                y, t1 = pl.submit(self.first, x)
++                z, t2 = pl.submit(self.first, y, deps=[t1])
++                out, _ = pl.submit(self.first, z, deps=[t2])
++            return out
++
++    before = passes.derive_call_directions()(Before)
++    result = hints(derive(before, model_for(before)))
++    # t2 may be fully claimed yet still gated on t1. Its own joint span cannot
++    # bound the consumer's release wait without proving that earlier gate.
++    assert [hint.split(",")[-2] for hint in result] == ["0", "10", "255"]
++
++
++def test_dynamic_scalar_cannot_match_an_empty_calibration_key():
++    @pl.program
++    class Before:
++        @pl.function(type=pl.FunctionType.AIC)
++        def first(
++            self, x: pl.Tensor[[16, 128], pl.FP32], n: pl.Scalar[pl.INT32]
++        ) -> pl.Tensor[[16, 128], pl.FP32]:
++            return x
++
++        @pl.function(type=pl.FunctionType.Orchestration)
++        def main(
++            self, x: pl.Tensor[[16, 128], pl.FP32], n: pl.Scalar[pl.INT32]
++        ) -> pl.Tensor[[16, 128], pl.FP32]:
++            with pl.manual_scope():
++                out, _ = pl.submit(self.first, x, n)
++            return out
++
++    before = passes.derive_call_directions()(Before)
++    assert passes.task_priority_cost_key(before, calls(before)[0]) == ""
++    model = passes.TaskPriorityModel()
++    model.costs = {"": [10, 20, 80, 100, 0, 10]}
++    ir.assert_structural_equal(derive(before, model), before)
++
++
++@pytest.mark.parametrize("dump_ir", [False, True])
++def test_default_pipeline_emits_hints_and_forwards_model(chain, tmp_path, dump_ir):
++    # Capture the exact calibration-key phase, then compile the same frontend
++    # again. Final lowering may change kernel IR, so final-output keys are not
++    # substituted for keys at DeriveTaskPriorityHints.
++    snapshots = []
++
++    def capture_before(pass_obj, program):
++        if pass_obj.get_name() == "DeriveTaskPriorityHints":
++            snapshots.append(program)
++
++    with passes.PassContext([passes.CallbackInstrument(before_pass=capture_before)], enable_buffer_ir=False):
++        native = PassManager.get_strategy(OptimizationStrategy.Default).run_passes(chain)
++    assert len(snapshots) == 1
++    model = model_for(snapshots[0])
++    observed = []
++
++    def check_context(pass_obj, program):
++        if pass_obj.get_name() == "DeriveTaskPriorityHints":
++            observed.append(passes.PassContext.current().get_task_priority_model().costs)
++
++    with passes.PassContext(
++        [passes.CallbackInstrument(before_pass=check_context)],
++        enable_buffer_ir=False,
++        task_priority_model=model,
++    ):
++        manager = PassManager.get_strategy(OptimizationStrategy.Default)
++        hinted = manager.run_passes(chain, dump_ir=dump_ir, output_dir=str(tmp_path))
++    assert observed == [model.costs]
++    assert all(hint is not None for hint in hints(hinted))
++    native_code = codegen.generate_orchestration(native, native.get_function("main")).code
++    hinted_code = codegen.generate_orchestration(hinted, hinted.get_function("main")).code
++    assert hinted_code.count(".priority_hint = ") == 2
++    assert "\n".join(
++        line for line in hinted_code.splitlines() if ".priority_hint = " not in line
++    ) == native_code.rstrip("\n")
++
++
++if __name__ == "__main__":
++    pytest.main([__file__, "-v"])
+diff --git a/tests/ut/ir/transforms/test_pass_manager.py b/tests/ut/ir/transforms/test_pass_manager.py
+index a6eb728..660b036 100644
+--- a/tests/ut/ir/transforms/test_pass_manager.py
++++ b/tests/ut/ir/transforms/test_pass_manager.py
+@@ -80,6 +80,7 @@ TENSOR_OPTIMIZATION_PASSES = [
+     "MaterializeDistTensorCtx",
+     "Simplify",
+     "LegalizeGraphBoundary",
++    "DeriveTaskPriorityHints",
+     "MaterializeRuntimeScopes",
+     "ClassifyIterArgCarry",
+     "InsertCommFence",

@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-03",
+  "series": "i",
+  "baseline": "i0-shared",
+  "runtime_repository": "https://github.com/hw-native-sys/simpler",
+  "runtime_sha": "b830d6640f2ef31b4df3e5931051f7e0eb4a8f1f",
+  "compiler_source_sha": "1a4dad161ff8b1baf911e09011c9377b0f9ea46c",
+  "compiler_runtime_pin": "459ce7c2f1951d654367ebdd613dd4a19c8b6dce",
+  "pto_isa_pin": "01439aa71c1affc1751d60efa55324978bcfc533",
+  "physical_card": 3,
+  "logical_device": 0,
+  "independent_git_clone": true,
+  "runtime_source_modified": false,
+  "new_scheduling_policy_implemented": false,
+  "scope": "literature and source research, isolated Shared baseline setup, bounded characterization only; complete proposal for user review",
+  "old_experiment_timings_pooled": false,
+  "exclusive_scheduler_lock": false,
+  "task_submit_available": false,
+  "sync_start_contract": "upstream default false; ordinary probes use false; explicit barrier/gang tasks preserve true",
+  "status": "research-complete/proposal-awaiting-review",
+  "tasks": [
+    {
+      "id": "baseline",
+      "status": "complete"
+    },
+    {
+      "id": "literature",
+      "status": "complete"
+    },
+    {
+      "id": "metadata",
+      "status": "complete"
+    },
+    {
+      "id": "characterization",
+      "status": "complete",
+      "depends": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "proposal",
+      "status": "complete",
+      "depends": [
+        "literature",
+        "metadata",
+        "characterization"
+      ]
+    }
+  ],
+  "environment_limits": {
+    "physical_card": 3,
+    "logical_device": 0,
+    "task_submit_available": false,
+    "allocator_lock": false,
+    "old_card_timings_pooled": false,
+    "compiler_frontend_integration_validated": false
+  },
+  "characterization": {
+    "main_cases": 9,
+    "plain_samples": 45,
+    "warmups": 18,
+    "diagnostic_components": 1152,
+    "additional_observations": 4,
+    "numerical_failures": 0,
+    "new_policy_implemented": false
+  },
+  "documents": {
+    "zh_research": "docs/zh/experiments/tmr-cluster/i-series/research.md",
+    "zh_plan": "docs/zh/experiments/tmr-cluster/i-series/plan.md",
+    "en_research": "docs/en/experiments/tmr-cluster/i-series/research.md",
+    "en_plan": "docs/en/experiments/tmr-cluster/i-series/plan.md"
+  }
+}

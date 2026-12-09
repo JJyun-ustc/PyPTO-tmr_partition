@@ -1,0 +1,41 @@
+{
+  "observed_wait_graph_nodes": 11166,
+  "edge_only_auxiliary_ids_without_task_records": 81,
+  "compute_tasks": 10604,
+  "edge_sources": {
+    "creator": 83,
+    "explicit": 23521,
+    "tensormap": 1
+  },
+  "manual_compute_tasks": 10561,
+  "auto_compute_tasks": 43,
+  "compute_tasks_with_auto_compute_in_inclusive_downstream": 10604,
+  "sensitivity": [
+    {
+      "quantum_us": 20.48,
+      "encodable_tasks": 10564,
+      "same_ring_mask_forward_pairs_W32": 266629,
+      "tail_only_separated_pairs": 0,
+      "optimistic_full_separated_pairs": 0,
+      "tasks_with_any_optimistic_full_separation": 0,
+      "optimistic_full_pair_fraction": 0.0
+    },
+    {
+      "quantum_us": 0.64,
+      "encodable_tasks": 10564,
+      "same_ring_mask_forward_pairs_W32": 266629,
+      "tail_only_separated_pairs": 0,
+      "optimistic_full_separated_pairs": 0,
+      "tasks_with_any_optimistic_full_separation": 0,
+      "optimistic_full_pair_fraction": 0.0
+    }
+  ],
+  "actual_pop_coverage": null,
+  "limitations": [
+    "Observed dep-gen graph is not a static compiler proof",
+    "Missing auxiliary-node service and edge latency are zero only in this offline optimistic sensitivity",
+    "Scalar variants not yet distinguished in provisional cost groups",
+    "Pairs need not coexist, compete, or be independent; counts are not actual pop opportunities",
+    "Only full measured graph used; never inject these diagnostic-derived ranks into scheduling"
+  ]
+}

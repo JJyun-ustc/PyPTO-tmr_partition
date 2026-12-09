@@ -1,6 +1,30 @@
 # PyPTO TMR: AICPU cluster placement study
 
-## Latest: streaming action implementation and CPU validation
+## Latest: i-series static priority prototype (2026-12-09)
+
+The i series asks whether compile-time task metadata can improve TMR dispatch
+without changing dependency, pairing, retirement, or sync-start admission
+protocols. The prototype adds an 8-byte priority hint to the task payload and a
+bounded selector at the ready/early claim point.
+
+Verified so far: protocol adaptation on ready/early/partial/PENDING and MIX;
+96 CPU integration cases, 100k selector scenarios, 10 final diagnostic cases,
+and two upstream non-sync regressions; Qwen hint-off matches native on all 37
+compute hashes. The compiler prototype and Qwen metadata lowering/codegen also
+pass.
+
+The end-to-end benefit is not established. The Qwen proof closes at `closed=0`,
+the provisional cost table is not frozen, and the offline symmetric interval
+test found zero strict promotions. The open-problems note records the blockers
+and the next steps.
+
+- [i Series plan](docs/en/experiments/tmr-cluster/i-series/plan.md)
+- [i1 protocol and results](docs/en/experiments/tmr-cluster/i-series/i1-early-partial-results.md)
+- [Qwen auto-hint results](docs/en/experiments/tmr-cluster/i-series/i1-auto-qwen-results.md)
+- [Cross-cutting open problems](docs/en/experiments/tmr-cluster/i-series/i-series-open-problems.md)
+- [i1 official results](official-results/i-series-i1-20261207-card6/) · [Qwen official results](official-results/i-series-i1-auto-qwen-20261207-card6/)
+
+## Previous: streaming action implementation and CPU validation
 
 C/D now evaluate published queue heads at a real idle slot. **60 native C++ and 42 Python checks pass**; complete Qwen-prefix CPU replay finishes **11,166 tasks / 17,850 blocks** per policy. D uses 1,441 visible joins in 2,995 comparisons, with zero action changes in this replay.
 

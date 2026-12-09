@@ -1,0 +1,24 @@
+{
+  "status": "predeclared before sensitivity execution",
+  "reason": "Long producers occupy 74.9-86.5% of instrumented AICore graph envelopes. Test a shorter already-profiled producer separately; never pool cohorts.",
+  "root_reps": 8,
+  "existing_profile": "pure C8 at B24, reference-wave approximation for B96/B192 as in primary prototype",
+  "runtime_and_model": "unchanged primary runtime; same primitive calibration and q; corrected-span producer frozen in span-corrected-source-fingerprints.json",
+  "workloads": [
+    "early_shortroot",
+    "bridge_shortroot",
+    "mix_early_shortroot"
+  ],
+  "pilot_cycle": 0,
+  "rounds": 7,
+  "warmups": 2,
+  "all_arms": [
+    "native FIFO",
+    "i1 FIFO",
+    "i1 overlap",
+    "i1 full priority",
+    "i1 tail only"
+  ],
+  "decision": "Report pilot descriptively. If the sensitivity suggests a reproducible useful effect, freeze and verify a separate paired cohort before any benefit claim.",
+  "diagnostic": "additional mix_early_shortroot_tail level3 run: numerical/range/dep checks and observed staging coverage"
+}
